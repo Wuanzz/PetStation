@@ -22,7 +22,47 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'phone',
+        'address',
+        'role',
+        'is_active',
     ];
+
+    // Danh sách thú cưng của khách hàng
+    public function pets()
+    {
+        return $this->hasMany(Pet::class);
+    }
+
+    // Thú cưng đang được chọn hiển thị ảo trên màn hình
+    public function activePet()
+    {
+        return $this->hasOne(Pet::class)->where('is_active_pet', true);
+    }
+
+    // Danh sách đơn hàng đã mua
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    // Danh sách lịch hẹn Spa khách hàng đã đặt
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class, 'user_id');
+    }
+
+    // Danh sách lịch hẹn Spa nhân viên (Staff) được phân công
+    public function assignedAppointments()
+    {
+        return $this->hasMany(Appointment::class, 'staff_id');
+    }
+
+    // Các đánh giá sản phẩm đã viết
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
 
     /**
      * The attributes that should be hidden for serialization.
@@ -44,6 +84,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 }
