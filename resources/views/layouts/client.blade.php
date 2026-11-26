@@ -18,7 +18,7 @@
             </a>
 
             <!-- Thanh tìm kiếm -->
-            <form action="{{ route('home') }}" method="GET" class="hidden md:flex flex-1 max-w-md">
+            <form action="{{ route('shop.index') }}" method="GET" class="hidden md:flex flex-1 max-w-md">
                 <input type="text" name="q" placeholder="Tìm thức ăn, sữa tắm, đồ chơi cho bé..."
                        class="w-full rounded-l-full border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500">
                 <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white px-5 rounded-r-full text-sm font-medium">
@@ -28,7 +28,7 @@
 
             <!-- Menu & Hành động -->
             <nav class="flex items-center gap-4 text-sm font-medium">
-                <a href="{{ route('home') }}" class="hover:text-orange-600">Cửa hàng</a>
+                <a href="{{ route('shop.index') }}" class="{{ request()->routeIs('shop.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Cửa hàng</a>
                 <a href="#spa-services" class="text-teal-600 hover:text-teal-700 font-semibold">Đặt lịch Spa</a>
 
                 @auth

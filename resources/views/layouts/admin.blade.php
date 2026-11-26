@@ -28,7 +28,8 @@
             <!-- Nhóm chức năng KHÓA với Staff, CHỈ ADMIN mới thấy -->
             @if(Auth::user()->role === 'admin')
                 <p class="px-3 pt-4 pb-1 text-xs font-semibold text-slate-500 uppercase">Quản trị hệ thống (Admin)</p>
-                <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800">🏷️ Danh mục & Sản phẩm</a>
+                <a href="{{ route('admin.categories.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.categories.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">🏷️ Quản lý Danh mục</a>
+                <a href="{{ route('admin.products.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.products.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">🛍️ Quản lý Sản phẩm</a>
                 <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800">🛁 Gói dịch vụ & Bảng giá</a>
                 <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800">🎟️ Mã giảm giá (Voucher)</a>
                 <a href="{{ route('admin.users.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.users.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">👥 Phân quyền Tài khoản</a>
@@ -56,6 +57,12 @@
         </header>
 
         <main class="p-6 flex-1">
+            @if(session('success'))
+                <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800 text-sm">{{ session('success') }}</div>
+            @endif
+            @if(session('error'))
+                <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800 text-sm">{{ session('error') }}</div>
+            @endif
             @yield('content')
         </main>
     </div>

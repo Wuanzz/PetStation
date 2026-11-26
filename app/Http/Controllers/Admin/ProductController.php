@@ -1,0 +1,246 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class ProductController extends Controller
+{
+    public function index(Request $request)
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'integer', 'exists:categories,id'],
+            'status' => ['nullable', 'in:active,inactive'],
+        ]);
+
+        $products = Product::query()
+            ->with('category')
+            ->withCount('variants')
+            ->withSum('variants as total_stock', 'stock_quantity')
+            ->when($filters['q'] ?? null, fn ($query, $keyword) => $query->where(fn ($query) => $query
+                ->where('name', 'like', "%{$keyword}%")
+                ->orWhere('slug', 'like', "%{$keyword}%")))
+            ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category_id', $category))
+            ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('is_active', true))
+            ->when(($filters['status'] ?? null) === 'inactive', fn ($query) => $query->where('is_active', false))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        $categories = Category::orderBy('name')->get();
+
+        return view('admin.products.index', compact('products', 'categories', 'filters'));
+    }
+
+    public function create()
+    {
+        return view('admin.products.create', ['categories' => $this->categoryOptions()]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->validatedData($request);
+        $thumbnail = null;
+
+        if ($request->hasFile('thumbnail')) {
+            $thumbnail = $request->file('thumbnail')->store('products', 'public');
+        }
+
+        try {
+            DB::transaction(function () use ($data, $request, $thumbnail) {
+                $product = Product::create($this->productPayload($data, $request, null, $thumbnail));
+                foreach ($data['variants'] as $variant) {
+                    $product->variants()->create($this->variantPayload($variant));
+                }
+            });
+        } catch (\Throwable $exception) {
+            if ($thumbnail) {
+                Storage::disk('public')->delete($thumbnail);
+            }
+            throw $exception;
+        }
+
+        return redirect()->route('admin.products.index')->with('success', 'Đã tạo sản phẩm và các biến thể thành công.');
+    }
+
+    public function edit(Product $product)
+    {
+        $product->load('variants');
+
+        return view('admin.products.edit', [
+            'product' => $product,
+            'categories' => $this->categoryOptions(),
+        ]);
+    }
+
+    public function update(Request $request, Product $product)
+    {
+        $data = $this->validatedData($request, $product);
+        $newThumbnail = $request->hasFile('thumbnail')
+            ? $request->file('thumbnail')->store('products', 'public')
+            : null;
+        $oldThumbnail = $product->thumbnail;
+
+        try {
+            DB::transaction(function () use ($data, $request, $product, $newThumbnail) {
+                $product->update($this->productPayload($data, $request, $product, $newThumbnail));
+
+                $keptIds = [];
+                foreach ($data['variants'] as $variant) {
+                    if (! empty($variant['id'])) {
+                        $existing = $product->variants()->whereKey($variant['id'])->firstOrFail();
+                        $existing->update($this->variantPayload($variant));
+                        $keptIds[] = $existing->id;
+                    } else {
+                        $created = $product->variants()->create($this->variantPayload($variant));
+                        $keptIds[] = $created->id;
+                    }
+                }
+
+                $product->variants()->whereNotIn('id', $keptIds)->delete();
+            });
+        } catch (\Throwable $exception) {
+            if ($newThumbnail) {
+                Storage::disk('public')->delete($newThumbnail);
+            }
+            throw $exception;
+        }
+
+        if ($newThumbnail && $oldThumbnail && $oldThumbnail !== $newThumbnail) {
+            Storage::disk('public')->delete($oldThumbnail);
+        }
+
+        return redirect()->route('admin.products.index')->with('success', 'Đã cập nhật sản phẩm và đồng bộ biến thể.');
+    }
+
+    public function destroy(Product $product)
+    {
+        $thumbnail = $product->thumbnail;
+
+        DB::transaction(fn () => $product->delete());
+
+        if ($thumbnail) {
+            Storage::disk('public')->delete($thumbnail);
+        }
+
+        return redirect()->route('admin.products.index')->with('success', 'Đã xóa sản phẩm thành công.');
+    }
+
+    private function validatedData(Request $request, ?Product $product = null): array
+    {
+        $data = $request->validate([
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'name' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string'],
+            'thumbnail' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'target_species' => ['required', 'in:dog,cat,all'],
+            'target_age' => ['required', 'in:junior,adult,senior,all'],
+            'care_tag' => ['nullable', 'in:nutrition,hair_care,flea_control,toy_accessory'],
+            'is_featured' => ['nullable', 'boolean'],
+            'is_active' => ['nullable', 'boolean'],
+            'variants' => ['required', 'array', 'min:1'],
+            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.variant_name' => ['required', 'string', 'max:150'],
+            'variants.*.sku' => ['required', 'string', 'max:100', 'distinct'],
+            'variants.*.price' => ['required', 'numeric', 'min:0'],
+            'variants.*.sale_price' => ['nullable', 'numeric', 'min:0'],
+            'variants.*.stock_quantity' => ['required', 'integer', 'min:0'],
+        ], [
+            'category_id.required' => 'Vui lòng chọn danh mục.',
+            'name.required' => 'Vui lòng nhập tên sản phẩm.',
+            'thumbnail.image' => 'Tệp ảnh đại diện không hợp lệ.',
+            'variants.required' => 'Sản phẩm phải có ít nhất một biến thể.',
+            'variants.min' => 'Sản phẩm phải có ít nhất một biến thể.',
+            'variants.*.variant_name.required' => 'Vui lòng nhập tên cho mọi biến thể.',
+            'variants.*.sku.required' => 'Vui lòng nhập mã SKU cho mọi biến thể.',
+            'variants.*.sku.distinct' => 'Mã SKU trong biểu mẫu không được trùng nhau.',
+            'variants.*.price.required' => 'Vui lòng nhập giá gốc cho mọi biến thể.',
+            'variants.*.stock_quantity.required' => 'Vui lòng nhập tồn kho cho mọi biến thể.',
+        ]);
+
+        foreach ($data['variants'] as $index => $variant) {
+            if (isset($variant['sale_price']) && $variant['sale_price'] !== null && (float) $variant['sale_price'] > (float) $variant['price']) {
+                throw ValidationException::withMessages([
+                    "variants.{$index}.sale_price" => 'Giá khuyến mãi không được cao hơn giá gốc.',
+                ]);
+            }
+
+            $skuExists = ProductVariant::query()
+                ->where('sku', $variant['sku'])
+                ->when(! empty($variant['id']), fn ($query) => $query->whereKeyNot($variant['id']))
+                ->exists();
+
+            if ($skuExists) {
+                throw ValidationException::withMessages([
+                    "variants.{$index}.sku" => "Mã SKU {$variant['sku']} đã tồn tại.",
+                ]);
+            }
+
+            if (! empty($variant['id']) && (! $product || ! $product->variants()->whereKey($variant['id'])->exists())) {
+                abort(422, 'Biến thể không thuộc sản phẩm đang chỉnh sửa.');
+            }
+        }
+
+        return $data;
+    }
+
+    private function productPayload(array $data, Request $request, ?Product $product, ?string $thumbnail): array
+    {
+        $payload = [
+            'category_id' => $data['category_id'],
+            'name' => $data['name'],
+            'slug' => $this->uniqueSlug($data['name'], $product),
+            'description' => $data['description'] ?? null,
+            'target_species' => $data['target_species'],
+            'target_age' => $data['target_age'],
+            'care_tag' => $data['care_tag'] ?? null,
+            'is_featured' => $request->boolean('is_featured'),
+            'is_active' => $request->boolean('is_active'),
+        ];
+
+        if ($thumbnail) {
+            $payload['thumbnail'] = $thumbnail;
+        }
+
+        return $payload;
+    }
+
+    private function variantPayload(array $variant): array
+    {
+        return [
+            'variant_name' => $variant['variant_name'],
+            'sku' => Str::upper(trim($variant['sku'])),
+            'price' => $variant['price'],
+            'sale_price' => $variant['sale_price'] !== null && $variant['sale_price'] !== '' ? $variant['sale_price'] : null,
+            'stock_quantity' => $variant['stock_quantity'],
+        ];
+    }
+
+    private function categoryOptions()
+    {
+        return Category::with('parent')->where('is_active', true)->orderBy('name')->get();
+    }
+
+    private function uniqueSlug(string $name, ?Product $product = null): string
+    {
+        $base = Str::slug($name) ?: 'san-pham';
+        $slug = $base;
+        $counter = 2;
+
+        while (Product::where('slug', $slug)->when($product, fn ($query) => $query->whereKeyNot($product->id))->exists()) {
+            $slug = "{$base}-{$counter}";
+            $counter++;
+        }
+
+        return $slug;
+    }
+}

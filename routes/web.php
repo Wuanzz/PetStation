@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\PetManagementController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Client\PetController;
+use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\ProfileController;
 use App\Models\Product;
 use App\Models\SpaService;
@@ -16,6 +19,9 @@ Route::get('/', function () {
 
     return view('client.home', compact('products', 'spaServices'));
 })->name('home');
+
+Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
+Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('shop.show');
 
 // Điều hướng thông minh sau khi đăng nhập (Breeze mặc định trỏ về /dashboard)
 Route::get('/dashboard', function () {
@@ -35,6 +41,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,staff'])
     Route::get('/pets', [PetManagementController::class, 'index'])->name('pets.index');
 
     Route::middleware('role:admin')->group(function () {
+        Route::resource('categories', CategoryController::class)->except('show');
+        Route::resource('products', ProductController::class)->except('show');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
         Route::patch('/users/{user}/active', [UserController::class, 'toggleActive'])->name('users.active');
