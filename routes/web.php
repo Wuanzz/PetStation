@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ReviewManagementController;
 use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Admin\AppointmentManagementController;
 use App\Http\Controllers\Admin\SpaServiceController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\Client\CartController;
@@ -53,9 +54,7 @@ Route::get('/dashboard', function () {
 
 // LAYOUT QUẢN TRỊ & NHÂN VIÊN (Khóa chặt bằng RoleMiddleware)
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:admin,staff'])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('admin.dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/pets', [PetManagementController::class, 'index'])->name('pets.index');
     Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');

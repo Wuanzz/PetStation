@@ -1,6 +1,7 @@
 @extends('layouts.client')
 @section('title', 'Đặt lịch Spa thú cưng - PetStation')
 @section('meta_description', 'Đặt lịch Spa PetStation theo cân nặng, kiểm tra khung giờ trống theo thời gian thực và nhận gợi ý chăm sóc phù hợp cho bé.')
+@section('canonical_url', route('spa.index'))
 @section('content')
 <section class="bg-gradient-to-br from-teal-700 via-teal-600 to-emerald-500 text-white py-14">
     <div class="max-w-7xl mx-auto px-4"><span class="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold">SPA & GROOMING 5 SAO</span><h1 class="mt-4 text-4xl md:text-5xl font-black max-w-3xl">Chăm bé sạch thơm, đúng giờ, đúng giá theo cân nặng</h1><p class="mt-4 max-w-2xl text-teal-50">Chọn hồ sơ của bé để hệ thống tính đúng mức giá và khóa khung giờ theo năng lực phục vụ thực tế.</p></div>

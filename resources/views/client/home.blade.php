@@ -1,5 +1,9 @@
 @extends('layouts.client')
 
+@section('title', 'PetStation - Phụ kiện & Spa chăm sóc thú cưng')
+@section('meta_description', 'Mua phụ kiện, thức ăn cho chó mèo và đặt lịch Spa, Grooming theo cân nặng tại PetStation.')
+@section('canonical_url', route('home'))
+
 @section('content')
 <div class="max-w-7xl mx-auto px-4 py-8 space-y-12">
     <!-- Banner -->

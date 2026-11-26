@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="@yield('meta_description', 'PetStation - Trạm mua sắm phụ kiện và đặt lịch Spa chăm sóc thú cưng trực tuyến')">
+    <meta name="robots" content="@yield('meta_robots', 'index, follow')">
+    <link rel="canonical" href="@yield('canonical_url', url()->current())">
     <title>@yield('title', 'PetStation - Phụ kiện & Spa Thú Cưng')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>[x-cloak]{display:none!important}</style>
+    @stack('head')
 </head>
 <body class="bg-amber-50/30 text-gray-800 flex flex-col min-h-screen font-sans">
 
@@ -84,5 +87,6 @@
         </div>
     </footer>
 
+    @stack('scripts')
 </body>
 </html>

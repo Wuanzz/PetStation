@@ -2,6 +2,7 @@
 
 @section('title', 'Cửa hàng phụ kiện thú cưng | PetStation')
 @section('meta_description', 'Khám phá thức ăn, sản phẩm chăm sóc và phụ kiện phù hợp cho chó mèo tại PetStation.')
+@section('canonical_url', route('shop.index'))
 
 @section('content')
 <section class="bg-gradient-to-r from-orange-500 to-amber-400 text-white">

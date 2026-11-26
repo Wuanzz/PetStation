@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Quản trị hệ thống - PetStation')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>[x-cloak]{display:none!important}</style>
+    @stack('head')
 </head>
 <body class="bg-gray-100 text-gray-800 flex min-h-screen font-sans">
 
@@ -64,9 +66,13 @@
             @if(session('error'))
                 <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800 text-sm">{{ session('error') }}</div>
             @endif
+            @if($errors->any())
+                <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800 text-sm"><p class="font-bold">Vui lòng kiểm tra lại:</p><ul class="mt-1 list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+            @endif
             @yield('content')
         </main>
     </div>
 
+    @stack('scripts')
 </body>
 </html>

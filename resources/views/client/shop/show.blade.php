@@ -2,6 +2,40 @@
 
 @section('title', $product->name . ' | PetStation')
 @section('meta_description', \Illuminate\Support\Str::limit(strip_tags($product->description ?: 'Mua ' . $product->name . ' chính hãng tại PetStation.'), 155))
+@section('canonical_url', route('shop.show', $product->slug))
+
+@push('head')
+@php
+    $schemaVariant = $product->variants->first();
+    $productSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'Product',
+        'name' => $product->name,
+        'description' => strip_tags($product->description ?: 'Mua '.$product->name.' chính hãng tại PetStation.'),
+        'sku' => $schemaVariant?->sku,
+        'url' => route('shop.show', $product->slug),
+        'brand' => ['@type' => 'Brand', 'name' => 'PetStation'],
+        'offers' => $schemaVariant ? [
+            '@type' => 'Offer',
+            'priceCurrency' => 'VND',
+            'price' => (float) ($schemaVariant->sale_price ?? $schemaVariant->price),
+            'availability' => $schemaVariant->stock_quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            'url' => route('shop.show', $product->slug),
+        ] : null,
+    ];
+    if (($product->approved_reviews_count ?? 0) > 0) {
+        $productSchema['aggregateRating'] = [
+            '@type' => 'AggregateRating',
+            'ratingValue' => round((float) $product->approved_reviews_avg_rating, 1),
+            'reviewCount' => (int) $product->approved_reviews_count,
+            'bestRating' => 5,
+            'worstRating' => 1,
+        ];
+    }
+    $productSchema = array_filter($productSchema, fn ($value) => $value !== null);
+@endphp
+<script type="application/ld+json">{!! json_encode($productSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+@endpush
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
