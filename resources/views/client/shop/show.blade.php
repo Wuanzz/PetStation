@@ -5,6 +5,14 @@
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    @if(session('success'))
+        <div class="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm text-teal-800">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            <ul class="list-disc pl-5 space-y-1">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
+    @endif
     <nav class="text-sm text-gray-500 mb-6">
         <a href="{{ route('shop.index') }}" class="hover:text-orange-600">Cửa hàng</a>
         <span class="mx-2">/</span>
@@ -23,6 +31,7 @@
                 'stock' => $variant->stock_quantity,
             ])->values()) }},
             selectedIndex: 0,
+            quantity: 1,
             get selected() { return this.variants[this.selectedIndex] || null },
             money(value) { return new Intl.NumberFormat('vi-VN').format(value || 0) + '₫' }
          }">
@@ -63,10 +72,20 @@
                         <div><dt class="text-gray-500">Tình trạng</dt><dd class="font-bold mt-0.5" :class="selected.stock > 0 ? 'text-teal-600' : 'text-red-600'" x-text="selected.stock > 0 ? 'Còn ' + selected.stock + ' sản phẩm' : 'Tạm hết hàng'"></dd></div>
                     </dl>
 
-                    <button type="button" :disabled="selected.stock === 0"
-                            class="mt-6 w-full rounded-xl py-3.5 font-bold text-white bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
-                            x-text="selected.stock > 0 ? 'Thêm vào giỏ hàng' : 'Biến thể này đã hết hàng'"></button>
-                    <p class="text-xs text-gray-500 mt-2 text-center">Tính năng giỏ hàng sẽ được kết nối ở Module 3.</p>
+                    <form action="{{ route('cart.add') }}" method="POST" class="mt-6">
+                        @csrf
+                        <input type="hidden" name="product_variant_id" :value="selected.id">
+                        <div class="flex gap-3">
+                            <label class="w-28">
+                                <span class="sr-only">Số lượng</span>
+                                <input type="number" name="quantity" x-model.number="quantity" min="1" :max="Math.max(1, selected.stock)" :disabled="selected.stock === 0"
+                                       class="w-full rounded-xl border-gray-300 py-3.5 text-center focus:border-orange-500 focus:ring-orange-500">
+                            </label>
+                            <button type="submit" :disabled="selected.stock === 0"
+                                    class="flex-1 rounded-xl py-3.5 font-bold text-white bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                                    x-text="selected.stock > 0 ? 'Thêm vào giỏ hàng' : 'Biến thể này đã hết hàng'"></button>
+                        </div>
+                    </form>
                 </div>
             </template>
 

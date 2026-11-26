@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    'vietqr' => [
+        'bank_id' => env('VIETQR_BANK_ID', 'MB'),
+        'account_no' => env('VIETQR_ACCOUNT_NO', '0123456789'),
+        'account_name' => env('VIETQR_ACCOUNT_NAME', 'PETSTATION VIETNAM'),
+    ],
+
+    'vnpay' => [
+        'tmn_code' => env('VNPAY_TMN_CODE'),
+        'hash_secret' => env('VNPAY_HASH_SECRET'),
+        'url' => env('VNPAY_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),
+        'return_url' => env('VNPAY_RETURN_URL', 'http://127.0.0.1:8000/checkout/vnpay-return'),
+    ],
+
 ];

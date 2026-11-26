@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\ShopController;
+use App\Http\Controllers\Client\CartController;
+use App\Http\Controllers\Client\CheckoutController;
 use App\Http\Controllers\ProfileController;
 use App\Models\Product;
 use App\Models\SpaService;
@@ -22,6 +24,15 @@ Route::get('/', function () {
 
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('shop.show');
+
+Route::prefix('cart')->name('cart.')->group(function () {
+    Route::get('/', [CartController::class, 'index'])->name('index');
+    Route::post('/add', [CartController::class, 'add'])->name('add');
+    Route::patch('/update', [CartController::class, 'update'])->name('update');
+    Route::delete('/remove', [CartController::class, 'remove'])->name('remove');
+    Route::post('/voucher', [CartController::class, 'applyVoucher'])->name('voucher.apply');
+    Route::delete('/voucher', [CartController::class, 'removeVoucher'])->name('voucher.remove');
+});
 
 // Điều hướng thông minh sau khi đăng nhập (Breeze mặc định trỏ về /dashboard)
 Route::get('/dashboard', function () {
@@ -51,6 +62,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,staff'])
 
 // QUẢN LÝ TÀI KHOẢN CÁ NHÂN (Mặc định của Laravel Breeze)
 Route::middleware(['auth', 'role:customer,staff,admin'])->group(function () {
+    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+    Route::get('/checkout/vnpay-return', [CheckoutController::class, 'vnpayReturn'])->name('checkout.vnpay-return');
+    Route::get('/checkout/complete/{orderCode}', [CheckoutController::class, 'complete'])->name('checkout.complete');
+    Route::post('/checkout/complete/{orderCode}/confirm-vietqr', [CheckoutController::class, 'confirmVietQr'])->name('checkout.vietqr.confirm');
+
     Route::get('/my-pets', [PetController::class, 'index'])->name('my-pets.index');
     Route::patch('/my-pets/profile', [PetController::class, 'updateProfile'])->name('my-pets.profile');
     Route::get('/my-pets/create', [PetController::class, 'create'])->name('my-pets.create');

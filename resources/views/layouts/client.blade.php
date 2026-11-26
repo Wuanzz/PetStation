@@ -30,6 +30,15 @@
             <nav class="flex items-center gap-4 text-sm font-medium">
                 <a href="{{ route('shop.index') }}" class="{{ request()->routeIs('shop.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Cửa hàng</a>
                 <a href="#spa-services" class="text-teal-600 hover:text-teal-700 font-semibold">Đặt lịch Spa</a>
+                @php
+                    $cartCount = collect(session('cart', []))->sum(fn ($item) => max(0, (int) ($item['quantity'] ?? 0)));
+                @endphp
+                <a href="{{ route('cart.index') }}" class="relative inline-flex items-center gap-1 {{ request()->routeIs('cart.*', 'checkout.*') ? 'text-orange-600' : 'hover:text-orange-600' }}" aria-label="Giỏ hàng có {{ $cartCount }} sản phẩm">
+                    <span class="text-lg">🛒</span><span class="hidden sm:inline">Giỏ hàng</span>
+                    @if($cartCount > 0)
+                        <span class="absolute -top-2 -right-3 min-w-5 h-5 px-1 rounded-full bg-orange-500 text-white text-[10px] font-black flex items-center justify-center">{{ $cartCount > 99 ? '99+' : $cartCount }}</span>
+                    @endif
+                </a>
 
                 @auth
                     <a href="{{ route('my-pets.index') }}" class="{{ request()->routeIs('my-pets.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Thú cưng của tôi</a>
