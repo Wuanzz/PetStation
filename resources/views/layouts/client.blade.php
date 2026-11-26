@@ -32,6 +32,7 @@
                 <a href="#spa-services" class="text-teal-600 hover:text-teal-700 font-semibold">Đặt lịch Spa</a>
 
                 @auth
+                    <a href="{{ route('my-pets.index') }}" class="{{ request()->routeIs('my-pets.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Thú cưng của tôi</a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))
                         <a href="{{ route('admin.dashboard') }}" class="bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs">
                             Trang Quản Trị
@@ -56,54 +57,8 @@
     </main>
 
     <!-- LỚP PHỦ THÚ CƯNG ẢO TƯƠNG TÁC (VIRTUAL SCREEN PET) -->
-    @auth
-        @php $activePet = Auth::user()->activePet; @endphp
-        @if($activePet)
-        <div x-data="{
-                posX: 40,
-                dir: 1,
-                walking: true,
-                showBubble: true,
-                message: 'Gâu gâu! Chào {{ Auth::user()->name }}, {{ $activePet->name }} ({{ $activePet->weight_kg }}kg) đang đói bụng nè!',
-                init() {
-                    setInterval(() => {
-                        if (!this.walking) return;
-                        this.posX += this.dir * 2;
-                        if (this.posX > window.innerWidth - 140) this.dir = -1;
-                        if (this.posX < 20) this.dir = 1;
-                    }, 50);
-                },
-                interact() {
-                    this.walking = !this.walking;
-                    this.showBubble = true;
-                    this.message = this.walking
-                        ? '{{ $activePet->name }} lại đi tuần tra PetStation đây!'
-                        : 'Ủa? {{ $activePet->name }} đang ngồi nghỉ! Nhấn vào để chạy tiếp nhé 🐾';
-                }
-            }"
-            :style="`left: ${posX}px`"
-            class="fixed bottom-2 z-50 select-none cursor-pointer transition-transform"
-            @click="interact()">
-
-            <!-- Bong bóng thoại -->
-            <div x-show="showBubble" x-transition
-                 class="mb-1 max-w-[220px] bg-white border-2 border-orange-400 text-gray-800 text-xs p-2.5 rounded-2xl shadow-lg relative">
-                <p x-text="message"></p>
-                <button @click.stop="showBubble = false" class="absolute -top-2 -right-2 bg-gray-200 rounded-full w-4 h-4 text-[10px] leading-none">✕</button>
-            </div>
-
-            <!-- Nhân vật Pet ảo (Có thể thay bằng Sprite Sheet CSS sau) -->
-            <div :class="dir === -1 ? 'scale-x-[-1]' : ''" class="flex flex-col items-center">
-                <div class="text-4xl drop-shadow-md animate-bounce">
-                    {{ $activePet->species === 'cat' ? '🐱' : '🐕' }}
-                </div>
-                <span class="bg-orange-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold shadow">
-                    {{ $activePet->name }}
-                </span>
-            </div>
-        </div>
-        @endif
-    @endauth
+    @php $activePet = Auth::check() ? Auth::user()->activePet : null; @endphp
+    <x-virtual-pet :pet="$activePet" />
 
     <!-- FOOTER -->
     <footer class="bg-gray-900 text-gray-300 mt-16 py-8 text-sm">

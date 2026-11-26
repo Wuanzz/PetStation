@@ -1,0 +1,215 @@
+@props(['pet' => null])
+
+@php
+    $isGuest = ! $pet;
+    $guest = config('pets.guest');
+    $petName = $pet?->name ?? $guest['name'];
+    $petType = $pet?->virtual_pet_type ?? $guest['virtual_pet_type'];
+    $petSpecies = $pet?->species ?? $guest['species'];
+    if (! config("pets.types.{$petType}")) {
+        $petType = array_key_first(array_filter(config('pets.types'), fn ($type) => $type['species'] === $petSpecies))
+            ?? $guest['virtual_pet_type'];
+    }
+    $type = config('pets.types.' . $petType, []);
+    $emoji = $type['emoji'] ?? ($petSpecies === 'cat' ? '🐱' : '🐶');
+    $messages = [];
+
+    if ($pet) {
+        $nextAppointment = $pet->appointments()
+            ->with('spaService:id,name')
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->where(function ($query): void {
+                $query->whereDate('appointment_date', '>', now()->toDateString())
+                    ->orWhere(function ($query): void {
+                        $query->whereDate('appointment_date', now()->toDateString())
+                            ->where('time_slot', '>=', now()->format('H:i'));
+                    });
+            })
+            ->orderBy('appointment_date')
+            ->orderBy('time_slot')
+            ->first();
+
+        if ($nextAppointment) {
+            $messages[] = sprintf(
+                '%s có lịch %s lúc %s ngày %s đó nhé!',
+                $petName,
+                $nextAppointment->spaService?->name ?? 'Spa',
+                substr($nextAppointment->time_slot, 0, 5),
+                $nextAppointment->appointment_date->format('d/m/Y')
+            );
+        }
+
+        if ($pet->health_note) {
+            $messages[] = "Nhớ lưu ý sức khỏe của {$petName}: {$pet->health_note}";
+        }
+
+        if ($pet->age_months !== null) {
+            $ageTip = $pet->age_months < 12
+                ? 'đang tuổi lớn, nhớ ăn đủ dinh dưỡng và tiêm phòng đúng lịch nhé!'
+                : ($pet->age_months > 84
+                    ? 'đã lớn tuổi, mình nên vận động nhẹ và khám sức khỏe định kỳ nhé!'
+                    : 'đang tuổi trưởng thành, mình cùng vận động đều mỗi ngày nhé!');
+            $messages[] = "{$petName} {$ageTip}";
+        }
+
+        if ((float) $pet->weight_kg > 0) {
+            $messages[] = "{$petName} hiện nặng " . number_format((float) $pet->weight_kg, 2, ',', '.') . ' kg. Nhớ theo dõi cân nặng đều đặn nha!';
+        }
+
+        $ownerName = auth()->user()?->name ?? 'bạn';
+        $messages[] = "Chào {$ownerName}, {$petName} muốn được vuốt ve nè!";
+    } else {
+        $messages = [
+            'Xin chào! Đăng nhập và chọn một bé đại diện để mình đồng hành cùng bạn nhé!',
+            'PetStation luôn sẵn sàng chăm sóc các bé yêu của bạn 🐾',
+        ];
+    }
+
+    $petConfig = [
+        'name' => $petName,
+        'type' => $petType,
+        'emoji' => $emoji,
+        'messages' => $messages,
+        'baseUrl' => asset('images/pets'),
+    ];
+@endphp
+
+<div x-data="virtualPetWidget({{ \Illuminate\Support\Js::from($petConfig) }})"
+     x-init="init()"
+     x-on:mousemove.window.debounce.500ms="markActivity()"
+     x-on:keydown.window="markActivity()"
+     x-on:touchstart.window="markActivity()"
+     :style="`left: ${posX}px`"
+     class="fixed bottom-3 z-50 w-36 select-none">
+    <div x-show="bubble" x-transition class="absolute bottom-full left-0 mb-2 w-64 rounded-2xl border-2 border-orange-300 bg-white p-3 text-xs text-gray-800 shadow-xl">
+        <button type="button" x-on:click="bubble = false" class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px]">✕</button>
+        <p x-text="message" class="pr-1 leading-relaxed"></p>
+        <div class="mt-2 flex flex-wrap gap-1.5 border-t border-orange-100 pt-2">
+            <button type="button" x-on:click="makeHappy()" class="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-bold text-orange-700 hover:bg-orange-200">Vuốt ve</button>
+            <button type="button" x-show="state !== 'sleeping'" x-on:click="goToSleep(true)" class="rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100">Cho bé ngủ</button>
+            <button type="button" x-show="state === 'sleeping'" x-on:click="wakeUp()" class="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100">Đánh thức</button>
+            @auth
+                <a href="{{ route('my-pets.index') }}" class="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-200">Đổi bé</a>
+            @endauth
+        </div>
+    </div>
+
+    <button type="button" x-on:click="makeHappy()" class="group block w-full cursor-pointer text-center" :title="`Vuốt ve ${name}`">
+        <div :class="direction < 0 ? '-scale-x-100' : ''" class="relative mx-auto h-24 w-32 transition-transform">
+            <template x-for="petState in states" :key="petState">
+                <div x-show="state === petState" class="absolute inset-0">
+                    <img x-show="imageOk[petState]" :src="`${baseUrl}/${type}/${petState}.gif`"
+                         x-on:load="imageOk[petState] = true" x-on:error="imageOk[petState] = false"
+                         :alt="`${name} - ${petState}`" class="h-full w-full object-contain drop-shadow-md">
+                    <div x-show="!imageOk[petState]" class="flex h-full w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50/95 shadow-md">
+                        <span class="text-4xl" :class="petState === 'walking' ? 'animate-bounce' : ''" x-text="emoji"></span>
+                        <span class="mt-1 max-w-full truncate px-1 text-[9px] font-bold text-orange-700" x-text="`[${type} - ${petState}]`"></span>
+                    </div>
+                </div>
+            </template>
+        </div>
+        <span class="inline-block max-w-32 truncate rounded-full bg-orange-600 px-3 py-0.5 text-[10px] font-bold text-white shadow" x-text="`${name} · ${stateLabels[state]}`"></span>
+    </button>
+</div>
+
+@once
+<script>
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('virtualPetWidget', (options) => ({
+            ...options,
+            states: ['walking', 'idle', 'happy', 'sleeping'],
+            stateLabels: { walking: 'đi dạo', idle: 'nghỉ', happy: 'vui vẻ', sleeping: 'ngủ' },
+            imageOk: { walking: true, idle: true, happy: true, sleeping: true },
+            state: 'walking',
+            posX: 24,
+            direction: 1,
+            bubble: true,
+            message: options.messages[0],
+            messageIndex: 0,
+            lastActivity: Date.now(),
+            movementTimer: null,
+            stateTimer: null,
+            sleepTimer: null,
+            manualSleep: false,
+
+            init() {
+                this.movementTimer = setInterval(() => {
+                    if (this.state !== 'walking') return;
+                    const maxX = Math.max(24, window.innerWidth - 170);
+                    this.posX += this.direction * 2;
+                    if (this.posX >= maxX) { this.posX = maxX; this.direction = -1; }
+                    if (this.posX <= 24) { this.posX = 24; this.direction = 1; }
+                }, 40);
+                this.scheduleIdle();
+                this.sleepTimer = setInterval(() => {
+                    if (Date.now() - this.lastActivity >= 45000 && this.state !== 'sleeping') this.goToSleep(false);
+                }, 1000);
+                setInterval(() => this.nextMessage(), 12000);
+            },
+
+            markActivity() {
+                this.lastActivity = Date.now();
+                if (this.state === 'sleeping') {
+                    if (this.manualSleep) return;
+                    this.wakeUp();
+                }
+            },
+
+            wakeUp() {
+                this.manualSleep = false;
+                this.state = 'idle';
+                this.message = `${this.name} thức dậy rồi nè!`;
+                this.bubble = true;
+                this.scheduleWalk();
+            },
+
+            scheduleIdle() {
+                clearTimeout(this.stateTimer);
+                this.stateTimer = setTimeout(() => {
+                    if (this.state !== 'walking') return;
+                    this.state = 'idle';
+                    this.scheduleWalk();
+                }, 5000 + Math.random() * 3000);
+            },
+
+            scheduleWalk() {
+                clearTimeout(this.stateTimer);
+                this.stateTimer = setTimeout(() => {
+                    if (this.state !== 'idle') return;
+                    this.state = 'walking';
+                    this.scheduleIdle();
+                }, 3000 + Math.random() * 2000);
+            },
+
+            makeHappy() {
+                this.markActivity();
+                clearTimeout(this.stateTimer);
+                this.manualSleep = false;
+                this.state = 'happy';
+                this.message = `${this.name} thích lắm! Cảm ơn bạn nha 💛`;
+                this.bubble = true;
+                this.stateTimer = setTimeout(() => {
+                    this.state = 'walking';
+                    this.scheduleIdle();
+                }, 3000);
+            },
+
+            goToSleep(isUserAction = true) {
+                clearTimeout(this.stateTimer);
+                this.manualSleep = isUserAction;
+                this.state = 'sleeping';
+                this.message = `${this.name} ngủ ngon nhé... zzz`;
+                this.bubble = isUserAction;
+                if (isUserAction) this.lastActivity = Date.now() - 45000;
+            },
+
+            nextMessage() {
+                if (this.state === 'sleeping' || !this.messages.length) return;
+                this.messageIndex = (this.messageIndex + 1) % this.messages.length;
+                this.message = this.messages[this.messageIndex];
+                this.bubble = true;
+            }
+        }));
+    });
+</script>
+@endonce

@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\PetManagementController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\ProfileController;
 use App\Models\Product;
 use App\Models\SpaService;
@@ -21,17 +24,34 @@ Route::get('/dashboard', function () {
     }
 
     return redirect()->route('home');
-})->middleware(['auth'])->name('dashboard');
+})->middleware(['auth', 'role:customer,staff,admin'])->name('dashboard');
 
 // LAYOUT QUẢN TRỊ & NHÂN VIÊN (Khóa chặt bằng RoleMiddleware)
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,staff'])->group(function () {
     Route::get('/dashboard', function () {
         return view('admin.dashboard');
     })->name('dashboard');
+
+    Route::get('/pets', [PetManagementController::class, 'index'])->name('pets.index');
+
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
+        Route::patch('/users/{user}/active', [UserController::class, 'toggleActive'])->name('users.active');
+    });
 });
 
 // QUẢN LÝ TÀI KHOẢN CÁ NHÂN (Mặc định của Laravel Breeze)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'role:customer,staff,admin'])->group(function () {
+    Route::get('/my-pets', [PetController::class, 'index'])->name('my-pets.index');
+    Route::patch('/my-pets/profile', [PetController::class, 'updateProfile'])->name('my-pets.profile');
+    Route::get('/my-pets/create', [PetController::class, 'create'])->name('my-pets.create');
+    Route::post('/my-pets', [PetController::class, 'store'])->name('my-pets.store');
+    Route::get('/my-pets/{pet}/edit', [PetController::class, 'edit'])->name('my-pets.edit');
+    Route::put('/my-pets/{pet}', [PetController::class, 'update'])->name('my-pets.update');
+    Route::delete('/my-pets/{pet}', [PetController::class, 'destroy'])->name('my-pets.destroy');
+    Route::patch('/my-pets/{pet}/activate', [PetController::class, 'activate'])->name('my-pets.activate');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
