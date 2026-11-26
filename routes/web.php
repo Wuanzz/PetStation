@@ -4,10 +4,14 @@ use App\Http\Controllers\Admin\PetManagementController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\OrderManagementController;
+use App\Http\Controllers\Admin\ReviewManagementController;
+use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\Client\CartController;
 use App\Http\Controllers\Client\CheckoutController;
+use App\Http\Controllers\Client\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Models\Product;
 use App\Models\SpaService;
@@ -44,12 +48,16 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'role:customer,staff,admin'])->name('dashboard');
 
 // LAYOUT QUẢN TRỊ & NHÂN VIÊN (Khóa chặt bằng RoleMiddleware)
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,staff'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:admin,staff'])->group(function () {
     Route::get('/dashboard', function () {
         return view('admin.dashboard');
     })->name('dashboard');
 
     Route::get('/pets', [PetManagementController::class, 'index'])->name('pets.index');
+    Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [OrderManagementController::class, 'show'])->name('orders.show');
+    Route::patch('/orders/{order}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status');
+    Route::patch('/orders/{order}/reconcile-vietqr', [OrderManagementController::class, 'reconcileVietQr'])->name('orders.reconcile-vietqr');
 
     Route::middleware('role:admin')->group(function () {
         Route::resource('categories', CategoryController::class)->except('show');
@@ -57,6 +65,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,staff'])
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
         Route::patch('/users/{user}/active', [UserController::class, 'toggleActive'])->name('users.active');
+        Route::resource('vouchers', VoucherController::class)->except('show');
+        Route::get('/reviews', [ReviewManagementController::class, 'index'])->name('reviews.index');
+        Route::patch('/reviews/{review}/toggle', [ReviewManagementController::class, 'toggle'])->name('reviews.toggle');
+        Route::delete('/reviews/{review}', [ReviewManagementController::class, 'destroy'])->name('reviews.destroy');
     });
 });
 
@@ -80,6 +92,13 @@ Route::middleware(['auth', 'role:customer,staff,admin'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+Route::middleware(['auth', 'is_active'])->group(function () {
+    Route::get('/my-orders', [OrderController::class, 'index'])->name('my-orders.index');
+    Route::get('/my-orders/{orderCode}', [OrderController::class, 'show'])->name('my-orders.show');
+    Route::patch('/my-orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('my-orders.cancel');
+    Route::post('/my-orders/{orderCode}/reviews', [OrderController::class, 'review'])->name('my-orders.reviews.store');
 });
 
 require __DIR__.'/auth.php';

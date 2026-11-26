@@ -41,6 +41,7 @@
                 </a>
 
                 @auth
+                    <a href="{{ route('my-orders.index') }}" class="{{ request()->routeIs('my-orders.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Đơn hàng</a>
                     <a href="{{ route('my-pets.index') }}" class="{{ request()->routeIs('my-pets.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Thú cưng của tôi</a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))
                         <a href="{{ route('admin.dashboard') }}" class="bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs">

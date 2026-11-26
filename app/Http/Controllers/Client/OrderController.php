@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\Review;
+use App\Services\OrderLifecycleService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class OrderController extends Controller
+{
+    public function __construct(private readonly OrderLifecycleService $lifecycle)
+    {
+    }
+
+    public function index(Request $request): View
+    {
+        $data = $request->validate([
+            'status' => ['nullable', Rule::in(['pending', 'confirmed', 'shipping', 'completed', 'cancelled'])],
+        ], ['status.in' => 'Trạng thái lọc không hợp lệ.']);
+
+        $orders = Order::query()
+            ->with(['items.variant.product'])
+            ->where('user_id', Auth::id())
+            ->when($data['status'] ?? null, fn ($query, $status) => $query->where('order_status', $status))
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('client.orders.index', compact('orders'));
+    }
+
+    public function show(string $orderCode): View
+    {
+        $order = $this->ownedOrder($orderCode, ['items.variant.product', 'voucher']);
+        $reviewedProductIds = Review::query()
+            ->where('user_id', Auth::id())
+            ->whereIn('product_id', $order->items->pluck('variant.product_id')->filter()->unique())
+            ->pluck('product_id');
+        $qrUrl = $order->payment_method === 'vietqr' && $order->payment_status === 'unpaid'
+            ? $this->vietQrUrl($order)
+            : null;
+
+        return view('client.orders.show', compact('order', 'reviewedProductIds', 'qrUrl'));
+    }
+
+    public function cancel(string $orderCode): RedirectResponse
+    {
+        $order = $this->ownedOrder($orderCode);
+        if ($order->order_status !== 'pending') {
+            return back()->with('error', 'Bạn chỉ có thể tự hủy đơn hàng đang chờ xác nhận.');
+        }
+
+        $this->lifecycle->transition($order, 'cancelled');
+
+        return redirect()->route('my-orders.show', $orderCode)->with('success', 'Đã hủy đơn hàng và hoàn lại tồn kho.');
+    }
+
+    public function review(Request $request, string $orderCode): RedirectResponse
+    {
+        $data = $request->validate([
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'comment' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'product_id.required' => 'Không xác định được sản phẩm cần đánh giá.',
+            'rating.required' => 'Vui lòng chọn số sao đánh giá.',
+            'rating.between' => 'Điểm đánh giá phải từ 1 đến 5 sao.',
+            'comment.max' => 'Nhận xét không được vượt quá 2.000 ký tự.',
+        ]);
+
+        DB::transaction(function () use ($orderCode, $data) {
+            DB::table('users')->where('id', Auth::id())->lockForUpdate()->first();
+
+            $order = Order::query()
+                ->where('user_id', Auth::id())
+                ->where('order_code', $orderCode)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($order->order_status !== 'completed') {
+                throw ValidationException::withMessages(['review' => 'Chỉ có thể đánh giá sản phẩm trong đơn đã hoàn thành.']);
+            }
+
+            $purchased = $order->items()
+                ->whereHas('variant', fn ($query) => $query->where('product_id', $data['product_id']))
+                ->exists();
+            if (! $purchased) {
+                throw ValidationException::withMessages(['review' => 'Sản phẩm này không thuộc đơn hàng của bạn.']);
+            }
+
+            if (Review::where('user_id', Auth::id())->where('product_id', $data['product_id'])->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages(['review' => 'Bạn đã đánh giá sản phẩm này trước đó.']);
+            }
+
+            Review::create([
+                'user_id' => Auth::id(),
+                'product_id' => $data['product_id'],
+                'rating' => $data['rating'],
+                'comment' => $data['comment'] ?? null,
+                'is_approved' => true,
+            ]);
+        }, 3);
+
+        return back()->with('success', 'Cảm ơn bạn đã đánh giá sản phẩm.');
+    }
+
+    private function ownedOrder(string $orderCode, array $with = []): Order
+    {
+        return Order::query()
+            ->with($with)
+            ->where('user_id', Auth::id())
+            ->where('order_code', $orderCode)
+            ->firstOrFail();
+    }
+
+    private function vietQrUrl(Order $order): string
+    {
+        return sprintf(
+            'https://img.vietqr.io/image/%s-%s-compact2.png?%s',
+            rawurlencode((string) config('services.vietqr.bank_id')),
+            rawurlencode((string) config('services.vietqr.account_no')),
+            http_build_query(['amount' => (int) $order->total_amount, 'addInfo' => $order->order_code], '', '&', PHP_QUERY_RFC3986)
+        );
+    }
+}
