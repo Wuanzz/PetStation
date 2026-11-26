@@ -22,7 +22,7 @@
             <!-- Nhóm nghiệp vụ chung cho cả STAFF và ADMIN -->
             <p class="px-3 pt-4 pb-1 text-xs font-semibold text-slate-500 uppercase">Vận hành cửa hàng</p>
             <a href="{{ route('admin.orders.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.orders.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">📦 Quản lý Đơn hàng</a>
-            <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800">✂️ Lịch hẹn Spa</a>
+            <a href="{{ route('admin.appointments.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.appointments.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">✂️ Lịch hẹn Spa</a>
             <a href="{{ route('admin.pets.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.pets.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">🐶 Hồ sơ Thú cưng</a>
 
             <!-- Nhóm chức năng KHÓA với Staff, CHỈ ADMIN mới thấy -->
@@ -30,7 +30,7 @@
                 <p class="px-3 pt-4 pb-1 text-xs font-semibold text-slate-500 uppercase">Quản trị hệ thống (Admin)</p>
                 <a href="{{ route('admin.categories.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.categories.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">🏷️ Quản lý Danh mục</a>
                 <a href="{{ route('admin.products.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.products.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">🛍️ Quản lý Sản phẩm</a>
-                <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800">🛁 Gói dịch vụ & Bảng giá</a>
+                <a href="{{ route('admin.spa-services.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.spa-services.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">🛁 Gói dịch vụ & Bảng giá</a>
                 <a href="{{ route('admin.vouchers.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.vouchers.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">🎟️ Mã giảm giá (Voucher)</a>
                 <a href="{{ route('admin.reviews.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.reviews.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">⭐ Kiểm duyệt Đánh giá</a>
                 <a href="{{ route('admin.users.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-lg {{ request()->routeIs('admin.users.*') ? 'bg-orange-500/10 text-orange-400 font-semibold' : 'hover:bg-slate-800' }}">👥 Phân quyền Tài khoản</a>

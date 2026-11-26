@@ -7,11 +7,14 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ReviewManagementController;
 use App\Http\Controllers\Admin\VoucherController;
+use App\Http\Controllers\Admin\AppointmentManagementController;
+use App\Http\Controllers\Admin\SpaServiceController;
 use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\Client\CartController;
 use App\Http\Controllers\Client\CheckoutController;
 use App\Http\Controllers\Client\OrderController;
+use App\Http\Controllers\Client\SpaBookingController;
 use App\Http\Controllers\ProfileController;
 use App\Models\Product;
 use App\Models\SpaService;
@@ -28,6 +31,7 @@ Route::get('/', function () {
 
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('shop.show');
+Route::get('/spa', [SpaBookingController::class, 'index'])->name('spa.index');
 
 Route::prefix('cart')->name('cart.')->group(function () {
     Route::get('/', [CartController::class, 'index'])->name('index');
@@ -58,6 +62,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:a
     Route::get('/orders/{order}', [OrderManagementController::class, 'show'])->name('orders.show');
     Route::patch('/orders/{order}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status');
     Route::patch('/orders/{order}/reconcile-vietqr', [OrderManagementController::class, 'reconcileVietQr'])->name('orders.reconcile-vietqr');
+    Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
+    Route::patch('/appointments/{appointment}/assign', [AppointmentManagementController::class, 'assign'])->name('appointments.assign');
+    Route::patch('/appointments/{appointment}/status', [AppointmentManagementController::class, 'updateStatus'])->name('appointments.status');
 
     Route::middleware('role:admin')->group(function () {
         Route::resource('categories', CategoryController::class)->except('show');
@@ -69,6 +76,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:a
         Route::get('/reviews', [ReviewManagementController::class, 'index'])->name('reviews.index');
         Route::patch('/reviews/{review}/toggle', [ReviewManagementController::class, 'toggle'])->name('reviews.toggle');
         Route::delete('/reviews/{review}', [ReviewManagementController::class, 'destroy'])->name('reviews.destroy');
+        Route::resource('spa-services', SpaServiceController::class)->except('show');
     });
 });
 
@@ -95,6 +103,11 @@ Route::middleware(['auth', 'role:customer,staff,admin'])->group(function () {
 });
 
 Route::middleware(['auth', 'is_active'])->group(function () {
+    Route::get('/spa/check-availability', [SpaBookingController::class, 'availability'])->name('spa.availability');
+    Route::post('/spa/book', [SpaBookingController::class, 'store'])->name('spa.store');
+    Route::get('/spa/confirmation/{bookingCode}', [SpaBookingController::class, 'confirmation'])->name('spa.confirmation');
+    Route::get('/my-appointments', [SpaBookingController::class, 'appointments'])->name('my-appointments.index');
+    Route::patch('/my-appointments/{bookingCode}/cancel', [SpaBookingController::class, 'cancel'])->name('my-appointments.cancel');
     Route::get('/my-orders', [OrderController::class, 'index'])->name('my-orders.index');
     Route::get('/my-orders/{orderCode}', [OrderController::class, 'show'])->name('my-orders.show');
     Route::patch('/my-orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('my-orders.cancel');

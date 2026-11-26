@@ -6,6 +6,7 @@
     <meta name="description" content="@yield('meta_description', 'PetStation - Trạm mua sắm phụ kiện và đặt lịch Spa chăm sóc thú cưng trực tuyến')">
     <title>@yield('title', 'PetStation - Phụ kiện & Spa Thú Cưng')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>[x-cloak]{display:none!important}</style>
 </head>
 <body class="bg-amber-50/30 text-gray-800 flex flex-col min-h-screen font-sans">
 
@@ -29,7 +30,7 @@
             <!-- Menu & Hành động -->
             <nav class="flex items-center gap-4 text-sm font-medium">
                 <a href="{{ route('shop.index') }}" class="{{ request()->routeIs('shop.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Cửa hàng</a>
-                <a href="#spa-services" class="text-teal-600 hover:text-teal-700 font-semibold">Đặt lịch Spa</a>
+                <a href="{{ route('spa.index') }}" class="{{ request()->routeIs('spa.*') ? 'text-teal-700' : 'text-teal-600 hover:text-teal-700' }} font-semibold">Đặt lịch Spa</a>
                 @php
                     $cartCount = collect(session('cart', []))->sum(fn ($item) => max(0, (int) ($item['quantity'] ?? 0)));
                 @endphp
@@ -42,6 +43,7 @@
 
                 @auth
                     <a href="{{ route('my-orders.index') }}" class="{{ request()->routeIs('my-orders.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Đơn hàng</a>
+                    <a href="{{ route('my-appointments.index') }}" class="{{ request()->routeIs('my-appointments.*') ? 'text-teal-700' : 'hover:text-teal-700' }}">Lịch Spa</a>
                     <a href="{{ route('my-pets.index') }}" class="{{ request()->routeIs('my-pets.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Thú cưng của tôi</a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))
                         <a href="{{ route('admin.dashboard') }}" class="bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs">
@@ -63,6 +65,7 @@
 
     <!-- NỘI DUNG CHÍNH -->
     <main class="flex-1">
+        @if(session('error'))<div class="max-w-7xl mx-auto px-4 pt-5"><div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700 text-sm">{{ session('error') }}</div></div>@endif
         @yield('content')
     </main>
 
