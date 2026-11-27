@@ -13,11 +13,25 @@ use Illuminate\View\View;
 
 class VoucherController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $vouchers = Voucher::query()->withCount('orders')->latest()->paginate(15);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:50'],
+            'status' => ['nullable', 'in:active,expired,exhausted'],
+            'type' => ['nullable', 'in:percent,fixed'],
+        ]);
+        $vouchers = Voucher::query()
+            ->withCount('orders')
+            ->when($filters['q'] ?? null, fn ($query, $keyword) => $query->where('code', 'like', "%{$keyword}%"))
+            ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('discount_type', $type))
+            ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('expires_at', '>', now())->whereColumn('used_count', '<', 'usage_limit'))
+            ->when(($filters['status'] ?? null) === 'expired', fn ($query) => $query->where('expires_at', '<=', now()))
+            ->when(($filters['status'] ?? null) === 'exhausted', fn ($query) => $query->whereColumn('used_count', '>=', 'usage_limit'))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('admin.vouchers.index', compact('vouchers'));
+        return view('admin.vouchers.index', compact('vouchers', 'filters'));
     }
 
     public function create(): View
