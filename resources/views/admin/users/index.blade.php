@@ -5,13 +5,6 @@
 
 @section('content')
 <div class="space-y-5">
-    @if(session('success'))
-        <div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800">{{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{{ session('error') }}</div>
-    @endif
-
     <form method="GET" action="{{ route('admin.users.index') }}" class="grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-[1fr_220px_auto]">
         <input name="q" value="{{ $keyword }}" placeholder="Tìm tên, email hoặc số điện thoại..."
                class="rounded-xl border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500">
@@ -76,7 +69,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-5 py-12 text-center text-gray-500">Không tìm thấy tài khoản phù hợp.</td></tr>
+                        <tr><td colspan="6"><x-empty-state icon="👥" title="Không tìm thấy tài khoản" description="Thử từ khóa hoặc vai trò khác để tìm đúng tài khoản." :href="route('admin.users.index')" action="Đặt lại bộ lọc" compact /></td></tr>
                     @endforelse
                 </tbody>
             </table>

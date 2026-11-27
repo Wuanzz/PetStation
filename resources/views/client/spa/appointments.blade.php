@@ -9,8 +9,6 @@
     <div class="mx-auto flex max-w-6xl flex-col justify-between gap-5 px-4 py-10 sm:flex-row sm:items-end"><div><p class="text-sm font-black uppercase tracking-[.18em] text-teal-600">Spa PetStation</p><h1 class="mt-2 text-3xl font-black text-slate-900 sm:text-4xl">Lịch hẹn của tôi</h1><p class="mt-2 text-slate-600">Theo dõi lịch chăm sóc, thanh toán và nhân viên phụ trách của từng bé.</p></div><a href="{{ route('spa.index') }}#booking" class="w-fit rounded-xl bg-orange-500 px-5 py-3 font-black text-white shadow-lg shadow-orange-100 hover:bg-orange-600">＋ Đặt lịch mới</a></div>
 </section>
 <div class="mx-auto max-w-6xl px-4 py-10">
-    @if(session('success'))<div class="mb-6 rounded-2xl border border-teal-200 bg-teal-50 p-4 font-medium text-teal-800">{{ session('success') }}</div>@endif
-    @if($errors->any())<div class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700">{{ $errors->first() }}</div>@endif
     <form method="GET" action="{{ route('my-appointments.index') }}" class="mb-6 flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"><label class="text-sm font-black text-slate-700" for="status">Lọc theo trạng thái</label><select id="status" name="status" class="rounded-xl border-stone-300 text-sm focus:border-teal-500 focus:ring-teal-500"><option value="">Tất cả lịch hẹn</option>@foreach($labels as $value=>$label)<option value="{{ $value }}" @selected($status===$value)>{{ $label }}</option>@endforeach</select><button class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-black text-white hover:bg-slate-800">Áp dụng</button>@if($status)<a href="{{ route('my-appointments.index') }}" class="rounded-xl border border-stone-300 px-5 py-2.5 text-center text-sm font-bold text-slate-600 hover:bg-stone-50">Xóa lọc</a>@endif</form>
     <div class="space-y-5">
         @forelse($appointments as $appointment)
@@ -23,7 +21,7 @@
                 </div>
             </article>
         @empty
-            <div class="rounded-3xl border border-dashed border-stone-300 bg-white p-12 text-center"><span class="text-5xl">🛁</span><h2 class="mt-4 text-xl font-black text-slate-900">Chưa có lịch hẹn phù hợp</h2><p class="mt-2 text-slate-500">Hãy chọn một gói Spa để bé có buổi chăm sóc thật thư giãn.</p><a href="{{ route('spa.index') }}#booking" class="mt-5 inline-flex rounded-xl bg-orange-500 px-5 py-3 font-black text-white">Đặt lịch ngay</a></div>
+            <x-empty-state icon="🛁" title="Chưa có lịch hẹn phù hợp" description="Hãy chọn một gói Spa để bé có buổi chăm sóc thật thư giãn." :href="$status ? route('my-appointments.index') : route('spa.index').'#booking'" :action="$status ? 'Xem tất cả lịch hẹn' : 'Đặt lịch Spa ngay'" class="rounded-3xl border-2 border-dashed border-stone-300 bg-white" />
         @endforelse
     </div>
     @if($appointments->hasPages())<div class="mt-7">{{ $appointments->links() }}</div>@endif

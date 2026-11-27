@@ -5,12 +5,12 @@
 
 @section('content')
 <div class="flex items-center justify-between mb-5">
-    <div><h2 class="text-xl font-black">Danh mục cha – con</h2><p class="text-sm text-gray-500 mt-1">Slug SEO được tạo tự động từ tên tiếng Việt.</p></div>
+    <div><h2 class="text-xl font-black">Danh mục cha – con</h2><p class="text-sm text-gray-500 mt-1">Đường dẫn tối ưu tìm kiếm được tạo tự động từ tên tiếng Việt.</p></div>
     <a href="{{ route('admin.categories.create') }}" class="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-4 py-2.5 rounded-xl text-sm">+ Thêm danh mục</a>
 </div>
 
 <form method="GET" action="{{ route('admin.categories.index') }}" class="mb-5 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_190px_190px_auto_auto]">
-    <input name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tìm tên hoặc slug danh mục..." class="rounded-xl border-stone-300 text-sm focus:border-orange-500 focus:ring-orange-500">
+    <input name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tìm tên hoặc đường dẫn danh mục..." class="rounded-xl border-stone-300 text-sm focus:border-orange-500 focus:ring-orange-500">
     <select name="level" class="rounded-xl border-stone-300 text-sm focus:border-orange-500 focus:ring-orange-500"><option value="">Mọi cấp danh mục</option><option value="parent" @selected(($filters['level'] ?? '')==='parent')>Danh mục cha</option><option value="child" @selected(($filters['level'] ?? '')==='child')>Danh mục con</option></select>
     <select name="status" class="rounded-xl border-stone-300 text-sm focus:border-orange-500 focus:ring-orange-500"><option value="">Mọi trạng thái</option><option value="active" @selected(($filters['status'] ?? '')==='active')>Đang hiển thị</option><option value="inactive" @selected(($filters['status'] ?? '')==='inactive')>Đang ẩn</option></select>
     <button class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-black text-white hover:bg-slate-800">Áp dụng</button>
@@ -21,7 +21,7 @@
     <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-gray-50 text-gray-600 text-left">
-                <tr><th class="px-5 py-3">Danh mục</th><th class="px-5 py-3">Cấp</th><th class="px-5 py-3">Slug</th><th class="px-5 py-3 text-center">Danh mục con</th><th class="px-5 py-3 text-center">Sản phẩm</th><th class="px-5 py-3">Trạng thái</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
+                <tr><th class="px-5 py-3">Danh mục</th><th class="px-5 py-3">Cấp</th><th class="px-5 py-3">Đường dẫn</th><th class="px-5 py-3 text-center">Danh mục con</th><th class="px-5 py-3 text-center">Sản phẩm</th><th class="px-5 py-3">Trạng thái</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
                 @forelse($categories as $category)
@@ -35,7 +35,7 @@
                         <td class="px-5 py-3"><div class="flex items-center justify-end gap-2"><a title="Chỉnh sửa danh mục" href="{{ route('admin.categories.edit', $category) }}" class="rounded-lg bg-blue-50 px-3 py-2 text-xs font-black text-blue-700 hover:bg-blue-100">Sửa</a><form method="POST" action="{{ route('admin.categories.destroy', $category) }}" onsubmit="return confirm('Bạn chắc chắn muốn xóa danh mục này?')">@csrf @method('DELETE')<button title="Xóa danh mục" class="rounded-lg bg-red-50 px-3 py-2 text-xs font-black text-red-600 hover:bg-red-100">Xóa</button></form></div></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-5 py-12 text-center text-gray-500">Chưa có danh mục nào.</td></tr>
+                    <tr><td colspan="7"><x-empty-state icon="🏷️" title="Chưa có danh mục phù hợp" description="Tạo danh mục đầu tiên hoặc đặt lại bộ lọc để xem dữ liệu." :href="route('admin.categories.create')" action="Thêm danh mục" compact /></td></tr>
                 @endforelse
             </tbody>
         </table>

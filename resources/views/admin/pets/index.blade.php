@@ -50,7 +50,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-5 py-12 text-center text-gray-500">Không tìm thấy hồ sơ thú cưng phù hợp.</td></tr>
+                        <tr><td colspan="5"><x-empty-state title="Không tìm thấy hồ sơ thú cưng" description="Thử một từ khóa khác hoặc xóa bộ lọc tìm kiếm hiện tại." :href="route('admin.pets.index')" action="Xóa bộ lọc" compact /></td></tr>
                     @endforelse
                 </tbody>
             </table>

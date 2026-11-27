@@ -43,12 +43,7 @@
     </section>
 
     @if($pets->isEmpty())
-        <div class="rounded-3xl border-2 border-dashed border-orange-200 bg-orange-50/60 px-6 py-16 text-center">
-            <div class="text-6xl">🐾</div>
-            <h2 class="mt-4 text-xl font-black">Bạn chưa có hồ sơ thú cưng</h2>
-            <p class="mt-2 text-sm text-stone-600">Tạo hồ sơ đầu tiên để mở khóa người bạn đồng hành ảo.</p>
-            <a href="{{ route('my-pets.create') }}" class="mt-5 inline-flex rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white">Tạo hồ sơ ngay</a>
-        </div>
+        <x-empty-state title="Bạn chưa có hồ sơ thú cưng" description="Tạo hồ sơ đầu tiên để mở khóa người bạn đồng hành ảo và nhận gợi ý chăm sóc phù hợp." :href="route('my-pets.create')" action="Thêm thú cưng đầu tiên" class="rounded-3xl border-2 border-dashed border-orange-200 bg-orange-50/60" />
     @else
         <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             @foreach($pets as $pet)
@@ -59,7 +54,7 @@
                     <div class="h-2 bg-gradient-to-r {{ $pet->species === 'cat' ? 'from-amber-400 to-orange-500' : 'from-teal-500 to-orange-500' }}"></div>
                     <div class="relative bg-gradient-to-br from-orange-50 via-white to-teal-50 p-5">
                         <div class="absolute right-4 top-4 rounded-xl bg-white/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-stone-500 shadow-sm">
-                            PET ID · #{{ str_pad((string) $pet->id, 5, '0', STR_PAD_LEFT) }}
+                            THẺ BÉ · #{{ str_pad((string) $pet->id, 5, '0', STR_PAD_LEFT) }}
                         </div>
                         <div class="mt-6 flex flex-col items-center gap-4 sm:flex-row sm:items-end">
                             <div class="shrink-0">

@@ -25,7 +25,7 @@
     <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10"></div>
     <div class="absolute -bottom-20 right-1/3 h-48 w-48 rounded-full bg-amber-200/20"></div>
     <div class="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-14">
-        <p class="text-sm font-bold uppercase tracking-[0.2em] text-orange-100">PetStation Shop</p>
+        <p class="text-sm font-bold uppercase tracking-[0.2em] text-orange-100">Cửa hàng PetStation</p>
         <h1 class="mt-2 max-w-3xl text-3xl font-black tracking-tight md:text-5xl">Chọn đúng món, chăm bé đúng cách</h1>
         <p class="mt-4 max-w-2xl text-base leading-7 text-orange-50">Sản phẩm chính hãng cho từng độ tuổi, nhu cầu và người bạn bốn chân trong gia đình.</p>
     </div>
@@ -85,7 +85,7 @@
         <div class="min-w-0">
             <div class="mb-5 hidden items-center justify-between gap-3 lg:flex"><p class="text-sm text-stone-600">Tìm thấy <b class="text-stone-900">{{ $products->total() }}</b> sản phẩm phù hợp</p><form method="GET" action="{{ route('shop.index') }}" class="flex items-center gap-2">@foreach(request()->except(['sort', 'page']) as $key => $value)@if(is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach<label for="sort" class="text-sm text-stone-500">Sắp xếp:</label><select id="sort" name="sort" onchange="this.form.submit()" class="rounded-xl border-stone-200 py-2 text-sm font-semibold focus:border-orange-500 focus:ring-orange-500"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Mới nhất</option><option value="price_asc" @selected(($filters['sort'] ?? '') === 'price_asc')>Giá tăng dần</option><option value="price_desc" @selected(($filters['sort'] ?? '') === 'price_desc')>Giá giảm dần</option><option value="rating" @selected(($filters['sort'] ?? '') === 'rating')>Đánh giá cao nhất</option></select></form></div>
             @if($products->isEmpty())
-                <div class="rounded-3xl border border-dashed border-stone-300 bg-white py-20 text-center"><div class="text-5xl">🐾</div><h3 class="mt-3 text-lg font-black">Chưa tìm thấy sản phẩm phù hợp</h3><p class="mt-1 text-sm text-stone-500">Bạn thử nới rộng khoảng giá hoặc bỏ bớt một tiêu chí nhé.</p><a href="{{ route('shop.index') }}" class="mt-5 inline-flex rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white">Xem tất cả sản phẩm</a></div>
+                <x-empty-state title="Chưa tìm thấy sản phẩm phù hợp" description="Bạn thử nới rộng khoảng giá hoặc bỏ bớt một tiêu chí nhé." :href="route('shop.index')" action="Đặt lại bộ lọc" class="rounded-3xl border-2 border-dashed border-stone-300 bg-white" />
             @else
                 <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                     @foreach($products as $product)

@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 
-@section('title', Auth::user()->role === 'admin' ? 'Dashboard thống kê - PetStation' : 'Bàn làm việc hôm nay - PetStation')
-@section('header_title', Auth::user()->role === 'admin' ? 'Dashboard thống kê' : 'Bàn làm việc hôm nay')
+@section('title', Auth::user()->role === 'admin' ? 'Bảng thống kê - PetStation' : 'Bàn làm việc hôm nay - PetStation')
+@section('header_title', Auth::user()->role === 'admin' ? 'Bảng thống kê' : 'Bàn làm việc hôm nay')
 
 @section('content')
 @if(Auth::user()->role === 'admin')
@@ -40,13 +40,13 @@
         <div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="bg-gray-50 text-left text-xs uppercase text-gray-500"><tr><th class="px-5 py-3">Sản phẩm</th><th class="px-5 py-3">Biến thể</th><th class="px-5 py-3">SKU</th><th class="px-5 py-3 text-right">Tồn kho</th><th class="px-5 py-3 text-right">Thao tác</th></tr></thead><tbody class="divide-y">
         @forelse($lowStockVariants as $variant)
             <tr><td class="px-5 py-3 font-bold">{{ $variant->product?->name ?? 'Sản phẩm đã xóa' }}</td><td class="px-5 py-3">{{ $variant->variant_name }}</td><td class="px-5 py-3 font-mono text-xs">{{ $variant->sku }}</td><td class="px-5 py-3 text-right"><span class="rounded-full px-2.5 py-1 text-xs font-black {{ $variant->stock_quantity <= 0 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700' }}">{{ $variant->stock_quantity }}</span></td><td class="px-5 py-3 text-right">@if($variant->product)<a href="{{ route('admin.products.edit', $variant->product) }}" class="font-bold text-orange-600 hover:underline">Cập nhật kho</a>@endif</td></tr>
-        @empty<tr><td colspan="5" class="px-5 py-10 text-center text-gray-500">Tồn kho đang ổn định, chưa có biến thể cần cảnh báo.</td></tr>@endforelse
+        @empty<tr><td colspan="5"><x-empty-state icon="✓" title="Tồn kho đang ổn định" description="Chưa có biến thể nào chạm ngưỡng cần cảnh báo." :href="route('admin.products.index')" action="Xem kho sản phẩm" compact /></td></tr>@endforelse
         </tbody></table></div>
     </article>
 </section>
 @else
 <section class="space-y-6">
-    <div class="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-500 p-6 text-white shadow-sm"><p class="text-sm font-bold text-teal-100">{{ now()->translatedFormat('l, d/m/Y') }}</p><h2 class="mt-1 text-2xl font-black">Chào {{ Auth::user()->name }}, đây là lịch làm việc hôm nay</h2><p class="mt-2 text-sm text-teal-50">Dashboard nhân viên chỉ hiển thị tác vụ vận hành, không hiển thị dữ liệu doanh thu.</p></div>
+    <div class="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-500 p-6 text-white shadow-sm"><p class="text-sm font-bold text-teal-100">{{ now()->translatedFormat('l, d/m/Y') }}</p><h2 class="mt-1 text-2xl font-black">Chào {{ Auth::user()->name }}, đây là lịch làm việc hôm nay</h2><p class="mt-2 text-sm text-teal-50">Bảng điều khiển nhân viên chỉ hiển thị tác vụ vận hành, không hiển thị dữ liệu doanh thu.</p></div>
     <div class="grid md:grid-cols-2 gap-5">
         <article class="rounded-2xl border border-teal-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Lịch Spa đang cần thực hiện</p><p class="mt-2 text-3xl font-black text-teal-600">{{ $assignedAppointmentsCount }}</p><p class="mt-2 text-xs text-gray-500">Đã phân công cho bạn trong hôm nay</p></article>
         <article class="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Đơn hàng mới chờ xử lý</p><p class="mt-2 text-3xl font-black text-amber-600">{{ $pendingOrdersCount }}</p><a href="{{ route('admin.orders.index', ['order_status' => 'pending']) }}" class="mt-2 inline-block text-xs font-bold text-amber-700 hover:underline">Đi đến đơn hàng →</a></article>
@@ -59,7 +59,7 @@
             $nextLabels = ['confirmed' => 'Xác nhận', 'in_progress' => 'Bắt đầu chăm sóc', 'completed' => 'Hoàn thành'];
         @endphp
         <tr class="align-top"><td class="px-5 py-4 text-lg font-black text-teal-700">{{ substr($appointment->time_slot, 0, 5) }}</td><td class="px-5 py-4"><p class="font-bold">{{ $appointment->pet?->name ?? 'Không còn hồ sơ' }} <span class="font-normal text-gray-500">{{ $appointment->pet?->breed ? '· '.$appointment->pet->breed : '' }}</span></p><p class="text-xs text-gray-500">{{ $appointment->user?->name }} · {{ $appointment->user?->phone }}</p>@if($appointment->pet?->health_note)<p class="mt-1 rounded-lg bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">⚠ {{ $appointment->pet->health_note }}</p>@endif</td><td class="px-5 py-4"><p class="font-semibold">{{ $appointment->spaService?->name ?? 'Gói đã ngừng cung cấp' }}</p><p class="text-xs text-gray-500">{{ $appointment->spaService?->duration_minutes }} phút · {{ $appointment->booking_code }}</p></td><td class="px-5 py-4"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold">{{ $statusLabels[$appointment->status] ?? $appointment->status }}</span></td><td class="px-5 py-4 text-right">@if($nextStatus)<form method="POST" action="{{ route('admin.appointments.status', $appointment) }}" x-data="{ submitting: false }" x-on:submit="submitting = true">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $nextStatus }}"><button :disabled="submitting" class="rounded-lg bg-teal-600 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:cursor-wait disabled:opacity-60"><span x-show="!submitting">{{ $nextLabels[$nextStatus] }}</span><span x-cloak x-show="submitting">Đang cập nhật...</span></button></form>@else<span class="text-xs text-gray-400">Không còn tác vụ</span>@endif</td></tr>
-    @empty<tr><td colspan="5" class="px-5 py-12 text-center text-gray-500">Hôm nay chưa có lịch Spa nào được phân công cho bạn.</td></tr>@endforelse
+    @empty<tr><td colspan="5"><x-empty-state icon="🛁" title="Chưa có lịch Spa được phân công" description="Bạn có thể mở danh sách lịch hẹn để kiểm tra lịch trong ngày." :href="route('admin.appointments.index')" action="Xem lịch hẹn" compact /></td></tr>@endforelse
     </tbody></table></div></article>
 </section>
 @endif

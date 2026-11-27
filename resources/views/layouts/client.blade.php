@@ -20,7 +20,7 @@
         <span class="text-teal-300">Đặt lịch Spa trực tuyến</span> không lo chờ đợi
     </div>
 
-    <header x-data="{ mobileOpen: false, accountOpen: false }" class="sticky top-0 z-40 border-b border-white/70 bg-white/85 shadow-sm backdrop-blur-xl">
+    <header x-data="{ mobileOpen: false, accountOpen: false }" x-on:click.outside="mobileOpen = false; accountOpen = false" x-on:keydown.escape.window="mobileOpen = false; accountOpen = false" class="sticky top-0 z-40 border-b border-white/70 bg-white/85 shadow-sm backdrop-blur-xl">
         <div class="mx-auto flex min-h-20 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2" aria-label="PetStation - Trang chủ">
                 <span class="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 text-xl text-white shadow-lg shadow-orange-200">🐾</span>
@@ -66,16 +66,17 @@
                 <div class="hidden items-center gap-2 sm:flex"><a href="{{ route('login') }}" class="rounded-xl px-3 py-2 text-sm font-bold hover:text-orange-600">Đăng nhập</a><a href="{{ route('register') }}" class="rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-600">Đăng ký</a></div>
             @endauth
 
-            <button type="button" x-on:click="mobileOpen = !mobileOpen" class="grid h-11 w-11 place-items-center rounded-xl border border-stone-200 text-slate-700 lg:hidden" aria-label="Mở menu">
+            <button type="button" x-on:click="mobileOpen = !mobileOpen" class="grid h-11 w-11 place-items-center rounded-xl border border-stone-200 text-slate-700 lg:hidden" :aria-expanded="mobileOpen" aria-controls="client-mobile-menu" :aria-label="mobileOpen ? 'Đóng menu' : 'Mở menu'">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path x-show="!mobileOpen" d="M4 7h16M4 12h16M4 17h16"/><path x-cloak x-show="mobileOpen" d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
         </div>
 
-        <div x-cloak x-show="mobileOpen" x-transition class="border-t border-stone-100 bg-white px-4 py-4 lg:hidden">
+        <div id="client-mobile-menu" x-cloak x-show="mobileOpen" x-transition.origin.top class="border-t border-stone-100 bg-white px-4 py-4 shadow-lg lg:hidden">
             <form action="{{ route('shop.index') }}" method="GET" class="flex gap-2 md:hidden"><input type="search" name="q" placeholder="Tìm sản phẩm..." class="min-w-0 flex-1 rounded-xl border-stone-200 text-sm focus:border-orange-500 focus:ring-orange-500"><button class="rounded-xl bg-orange-500 px-4 text-sm font-bold text-white">Tìm</button></form>
-            <nav class="mt-3 grid gap-1 text-sm font-semibold">
+            <nav class="mt-3 grid gap-1 text-sm font-semibold" x-on:click="if ($event.target.closest('a')) mobileOpen = false">
                 <a href="{{ route('home') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Trang chủ</a><a href="{{ route('shop.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Cửa hàng</a><a href="{{ route('spa.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-teal-50 hover:text-teal-700">Dịch vụ Spa</a>
                 @auth
+                    <div class="my-2 rounded-xl bg-stone-50 px-3 py-3"><p class="truncate font-black text-slate-900">{{ Auth::user()->name }}</p><p class="mt-0.5 truncate text-xs font-normal text-stone-500">{{ Auth::user()->email }}</p></div>
                     <a href="{{ route('my-pets.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Hồ sơ thú cưng</a><a href="{{ route('my-orders.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Đơn hàng của tôi</a><a href="{{ route('my-appointments.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Lịch hẹn Spa</a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))<a href="{{ route('admin.dashboard') }}" class="rounded-xl px-3 py-2.5 font-bold text-teal-700 hover:bg-teal-50">Trang quản trị</a>@endif
                     <form method="POST" action="{{ route('logout') }}">@csrf<button class="w-full rounded-xl px-3 py-2.5 text-left text-red-600 hover:bg-red-50">Đăng xuất</button></form>
@@ -87,8 +88,7 @@
     </header>
 
     <main class="flex-1">
-        @if(session('success'))<div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8"><div class="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">{{ session('success') }}</div></div>@endif
-        @if(session('error'))<div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8"><div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ session('error') }}</div></div>@endif
+        <x-flash-alerts class="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8" />
         @yield('content')
     </main>
 
@@ -97,8 +97,8 @@
 
     <footer class="mt-20 bg-slate-900 pb-40 pt-14 text-sm text-slate-300 lg:pb-12">
         <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
-            <div><a href="{{ route('home') }}" class="flex items-center gap-2 text-xl font-black text-white"><span class="grid h-10 w-10 place-items-center rounded-xl bg-orange-500">🐾</span> Pet<span class="-ml-2 text-orange-400">Station</span></a><p class="mt-4 leading-6 text-slate-400">Hệ sinh thái mua sắm và chăm sóc thú cưng tận tâm, đồng hành cùng mọi gia đình yêu boss.</p><p class="mt-4 font-semibold text-orange-300">Hotline: 1900 6868</p></div>
-            <div><h2 class="font-bold uppercase tracking-wider text-white">Liên kết nhanh</h2><div class="mt-4 grid gap-3"><a href="{{ route('home') }}" class="hover:text-orange-300">Trang chủ</a><a href="{{ route('shop.index') }}" class="hover:text-orange-300">Cửa hàng thú cưng</a><a href="{{ route('spa.index') }}" class="hover:text-teal-300">Dịch vụ Spa & Grooming</a><a href="{{ route('my-pets.index') }}" class="hover:text-orange-300">Hồ sơ thú cưng</a></div></div>
+            <div><a href="{{ route('home') }}" class="flex items-center gap-2 text-xl font-black text-white"><span class="grid h-10 w-10 place-items-center rounded-xl bg-orange-500">🐾</span> Pet<span class="-ml-2 text-orange-400">Station</span></a><p class="mt-4 leading-6 text-slate-400">Hệ sinh thái mua sắm và chăm sóc thú cưng tận tâm, đồng hành cùng mọi gia đình yêu boss.</p><p class="mt-4 font-semibold text-orange-300">Đường dây nóng: 1900 6868</p></div>
+            <div><h2 class="font-bold uppercase tracking-wider text-white">Liên kết nhanh</h2><div class="mt-4 grid gap-3"><a href="{{ route('home') }}" class="hover:text-orange-300">Trang chủ</a><a href="{{ route('shop.index') }}" class="hover:text-orange-300">Cửa hàng thú cưng</a><a href="{{ route('spa.index') }}" class="hover:text-teal-300">Dịch vụ Spa & tạo kiểu</a><a href="{{ route('my-pets.index') }}" class="hover:text-orange-300">Hồ sơ thú cưng</a></div></div>
             <div><h2 class="font-bold uppercase tracking-wider text-white">Hỗ trợ khách hàng</h2><div class="mt-4 grid gap-3 text-slate-400"><span>Chính sách giao hàng</span><span>Đổi trả trong 7 ngày</span><span>Hướng dẫn thanh toán</span><span>Bảo mật thông tin</span></div></div>
             <div><h2 class="font-bold uppercase tracking-wider text-white">Spa PetStation</h2><div class="mt-4 space-y-3 text-slate-400"><p>📍 123 Đường Yêu Thú Cưng, TP.HCM</p><p>✉ hello@petstation.vn</p><div class="rounded-xl border border-slate-700 bg-slate-800/70 p-3"><p class="font-bold text-teal-300">Giờ mở cửa</p><p class="mt-1">Thứ 2 – Chủ nhật: 08:00 – 21:00</p></div></div></div>
         </div>

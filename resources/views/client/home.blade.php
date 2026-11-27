@@ -1,7 +1,7 @@
 @extends('layouts.client')
 
 @section('title', 'PetStation - Hệ sinh thái chăm sóc thú cưng toàn diện')
-@section('meta_description', 'Mua sản phẩm chính hãng cho chó mèo và đặt lịch Spa, Grooming trực tuyến tại PetStation.')
+@section('meta_description', 'Mua sản phẩm chính hãng cho chó mèo và đặt lịch Spa, tạo kiểu trực tuyến tại PetStation.')
 @section('canonical_url', route('home'))
 
 @section('content')
@@ -52,7 +52,7 @@
                     <div class="p-4"><h3 class="font-bold text-slate-900 transition group-hover:text-orange-600">{{ $category->name }}</h3><p class="mt-1 text-xs text-stone-500">{{ $category->products_count }} sản phẩm <span class="float-right text-orange-500">→</span></p></div>
                 </a>
             @empty
-                <p class="col-span-full rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-stone-500">Danh mục đang được cập nhật.</p>
+                <x-empty-state icon="🏷️" title="Danh mục đang được cập nhật" description="PetStation đang sắp xếp thêm các nhóm sản phẩm phù hợp cho bé." :href="route('shop.index')" action="Khám phá cửa hàng" compact class="col-span-full w-full rounded-2xl border border-dashed border-stone-300 bg-white" />
             @endforelse
         </div>
     </section>
@@ -83,7 +83,7 @@
                     </a>
                 </article>
             @empty
-                <p class="col-span-full rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-stone-500">Sản phẩm đang được cập nhật.</p>
+                <x-empty-state icon="🛍️" title="Sản phẩm đang được cập nhật" description="Hãy ghé cửa hàng để xem toàn bộ sản phẩm hiện có." :href="route('shop.index')" action="Khám phá cửa hàng" compact class="col-span-full w-full rounded-2xl border border-dashed border-stone-300 bg-white" />
             @endforelse
         </div>
     </section>
@@ -91,7 +91,7 @@
 
 <section class="bg-teal-700 py-20 text-white">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div class="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end"><div><p class="text-xs font-black uppercase tracking-[0.18em] text-teal-200">Spa & Grooming</p><h2 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Thư giãn, sạch thơm và khỏe đẹp hơn.</h2><p class="mt-4 leading-7 text-teal-100">Quy trình vệ sinh an toàn, chuyên viên tận tâm và bảng giá minh bạch theo cân nặng của bé.</p><a href="{{ route('spa.index') }}" class="mt-7 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-orange-600">Đặt lịch Spa ngay →</a></div>
+        <div class="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end"><div><p class="text-xs font-black uppercase tracking-[0.18em] text-teal-200">Spa & tạo kiểu</p><h2 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Thư giãn, sạch thơm và khỏe đẹp hơn.</h2><p class="mt-4 leading-7 text-teal-100">Quy trình vệ sinh an toàn, chuyên viên tận tâm và bảng giá minh bạch theo cân nặng của bé.</p><a href="{{ route('spa.index') }}" class="mt-7 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-orange-600">Đặt lịch Spa ngay →</a></div>
             <div class="grid gap-4 sm:grid-cols-3">
                 @foreach($spaServices as $spa)
                     <article class="overflow-hidden rounded-2xl bg-white text-slate-800 shadow-xl"><x-pet-image :path="$spa->image" :alt="$spa->name" type="spa" class="aspect-[4/3] min-h-0 w-full" /><div class="p-4"><h3 class="line-clamp-2 font-bold">{{ $spa->name }}</h3><div class="mt-3 flex items-center justify-between text-xs"><span class="font-semibold text-stone-500">{{ $spa->duration_minutes }} phút</span><span class="font-black text-teal-700">Từ {{ number_format($spa->prices->min('price') ?? 0, 0, ',', '.') }}đ</span></div></div></article>

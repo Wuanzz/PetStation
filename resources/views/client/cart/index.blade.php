@@ -14,13 +14,10 @@
         <a href="{{ route('shop.index') }}" class="text-sm font-bold text-orange-600 hover:text-orange-700">← Tiếp tục mua sắm</a>
     </div>
 
-    @if($errors->any())
-        <div class="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><p class="font-bold">Chưa thể cập nhật giỏ hàng</p><ul class="mt-1 list-disc space-y-1 pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
-    @endif
     @if($voucherError)<div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><b>Mã ưu đãi không còn hợp lệ.</b> {{ $voucherError }} Mã đã được gỡ khỏi giỏ hàng.</div>@endif
 
     @if($items->isEmpty())
-        <div class="rounded-3xl border border-stone-200 bg-white px-6 py-16 text-center shadow-sm"><div class="mx-auto grid h-20 w-20 place-items-center rounded-full bg-orange-50 text-5xl">🛒</div><h2 class="mt-5 text-xl font-black">Giỏ hàng đang trống</h2><p class="mt-2 text-stone-500">Hãy chọn một món quà thật hợp ý cho bé cưng.</p><a href="{{ route('shop.index') }}" class="mt-6 inline-flex rounded-xl bg-orange-500 px-6 py-3 font-bold text-white transition hover:bg-orange-600">Khám phá cửa hàng</a></div>
+        <x-empty-state icon="🛒" title="Giỏ hàng đang trống" description="Hãy chọn một món quà thật hợp ý cho bé cưng." :href="route('shop.index')" action="Khám phá cửa hàng" class="rounded-3xl border border-stone-200 bg-white shadow-sm" />
     @else
         <div class="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]">
             <section class="space-y-4" aria-label="Sản phẩm trong giỏ">
@@ -43,7 +40,7 @@
             <aside class="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm lg:sticky lg:top-28">
                 <div class="flex items-center justify-between"><h2 class="text-xl font-black text-slate-900">Tóm tắt đơn hàng</h2><span class="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-700">{{ $items->sum('quantity') }} món</span></div>
                 <div class="mt-5 rounded-2xl border p-4 {{ $voucher ? 'border-teal-200 bg-teal-50' : ($errors->has('code') ? 'border-red-300 bg-red-50' : 'border-stone-200 bg-stone-50') }}">
-                    <div class="mb-3 flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-lg {{ $voucher ? 'bg-teal-600 text-white' : 'bg-white text-orange-600' }}">%</span><div><p class="text-sm font-black">Mã ưu đãi</p><p class="text-xs {{ $voucher ? 'text-teal-700' : 'text-stone-500' }}">{{ $voucher ? 'Đã áp dụng thành công' : 'Nhập voucher của bạn' }}</p></div></div>
+                    <div class="mb-3 flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-lg {{ $voucher ? 'bg-teal-600 text-white' : 'bg-white text-orange-600' }}">%</span><div><p class="text-sm font-black">Mã ưu đãi</p><p class="text-xs {{ $voucher ? 'text-teal-700' : 'text-stone-500' }}">{{ $voucher ? 'Đã áp dụng thành công' : 'Nhập mã ưu đãi của bạn' }}</p></div></div>
                     @if($voucher)
                         <div class="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-white p-3"><div><p class="font-black tracking-wider text-teal-700">{{ $voucher->code }}</p><p class="text-xs text-teal-600">Tiết kiệm {{ number_format($discount, 0, ',', '.') }}₫</p></div><form action="{{ route('cart.voucher.remove') }}" method="POST">@csrf @method('DELETE')<button type="submit" class="text-xs font-bold text-red-600 hover:underline">Gỡ mã</button></form></div>
                     @else
