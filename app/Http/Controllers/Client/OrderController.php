@@ -26,15 +26,20 @@ class OrderController extends Controller
             'status' => ['nullable', Rule::in(['pending', 'confirmed', 'shipping', 'completed', 'cancelled'])],
         ], ['status.in' => 'Trạng thái lọc không hợp lệ.']);
 
-        $orders = Order::query()
+        $baseQuery = Order::query()->where('user_id', Auth::id());
+        $statusCounts = (clone $baseQuery)
+            ->selectRaw('order_status, COUNT(*) as aggregate')
+            ->groupBy('order_status')
+            ->pluck('aggregate', 'order_status');
+
+        $orders = $baseQuery
             ->with(['items.variant.product'])
-            ->where('user_id', Auth::id())
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('order_status', $status))
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('client.orders.index', compact('orders'));
+        return view('client.orders.index', compact('orders', 'statusCounts'));
     }
 
     public function show(string $orderCode): View

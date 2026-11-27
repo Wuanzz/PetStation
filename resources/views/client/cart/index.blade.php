@@ -3,97 +3,57 @@
 @section('title', 'Giỏ hàng | PetStation')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <div class="flex items-center justify-between gap-4 mb-7">
-        <div>
-            <p class="text-sm font-semibold text-orange-600">Mua sắm tại PetStation</p>
-            <h1 class="text-3xl font-black text-gray-900 mt-1">Giỏ hàng của bạn</h1>
-        </div>
-        <a href="{{ route('shop.index') }}" class="text-sm font-semibold text-orange-600 hover:underline">← Tiếp tục mua sắm</a>
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <nav class="mb-7 flex items-center gap-2 text-xs font-bold text-stone-400" aria-label="Tiến trình mua hàng">
+        <span class="flex items-center gap-2 text-orange-600"><span class="grid h-7 w-7 place-items-center rounded-full bg-orange-500 text-white">1</span> Giỏ hàng</span>
+        <span class="h-px w-8 bg-stone-200 sm:w-16"></span><span>Thanh toán</span><span class="h-px w-8 bg-stone-200 sm:w-16"></span><span>Hoàn tất</span>
+    </nav>
+
+    <div class="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div><p class="text-sm font-bold text-orange-600">MUA SẮM TẠI PETSTATION</p><h1 class="mt-1 text-3xl font-black text-slate-900">Giỏ hàng của bạn</h1><p class="mt-1 text-sm text-stone-500">{{ $items->sum('quantity') }} sản phẩm đang chờ bạn.</p></div>
+        <a href="{{ route('shop.index') }}" class="text-sm font-bold text-orange-600 hover:text-orange-700">← Tiếp tục mua sắm</a>
     </div>
 
-    @if(session('success'))
-        <div class="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm text-teal-800">{{ session('success') }}</div>
-    @endif
     @if($errors->any())
-        <div class="mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-            <ul class="list-disc pl-5 space-y-1">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-        </div>
+        <div class="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><p class="font-bold">Chưa thể cập nhật giỏ hàng</p><ul class="mt-1 list-disc space-y-1 pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif
-    @if($voucherError)
-        <div class="mb-5 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">{{ $voucherError }} Mã đã được gỡ khỏi giỏ hàng.</div>
-    @endif
+    @if($voucherError)<div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><b>Mã ưu đãi không còn hợp lệ.</b> {{ $voucherError }} Mã đã được gỡ khỏi giỏ hàng.</div>@endif
 
     @if($items->isEmpty())
-        <div class="bg-white border border-gray-200 rounded-3xl p-12 text-center shadow-sm">
-            <div class="text-6xl">🛒</div>
-            <h2 class="text-xl font-black mt-5">Giỏ hàng đang trống</h2>
-            <p class="text-gray-500 mt-2">Hãy chọn món quà phù hợp cho bé cưng của bạn.</p>
-            <a href="{{ route('shop.index') }}" class="inline-flex mt-6 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 py-3">Khám phá cửa hàng</a>
-        </div>
+        <div class="rounded-3xl border border-stone-200 bg-white px-6 py-16 text-center shadow-sm"><div class="mx-auto grid h-20 w-20 place-items-center rounded-full bg-orange-50 text-5xl">🛒</div><h2 class="mt-5 text-xl font-black">Giỏ hàng đang trống</h2><p class="mt-2 text-stone-500">Hãy chọn một món quà thật hợp ý cho bé cưng.</p><a href="{{ route('shop.index') }}" class="mt-6 inline-flex rounded-xl bg-orange-500 px-6 py-3 font-bold text-white transition hover:bg-orange-600">Khám phá cửa hàng</a></div>
     @else
-        <div class="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-7 items-start">
-            <section class="space-y-4">
+        <div class="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <section class="space-y-4" aria-label="Sản phẩm trong giỏ">
                 @foreach($items as $item)
-                    <article class="bg-white border border-gray-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row gap-4 shadow-sm">
-                        <a href="{{ route('shop.show', $item->variant->product->slug) }}" class="w-full sm:w-28 h-28 shrink-0 rounded-xl overflow-hidden border border-orange-100">
-                            <x-product-image :product="$item->variant->product" class="w-full h-full object-cover" />
-                        </a>
-                        <div class="min-w-0 flex-1">
-                            <a href="{{ route('shop.show', $item->variant->product->slug) }}" class="font-black text-gray-900 hover:text-orange-600">{{ $item->variant->product->name }}</a>
-                            <p class="text-sm text-gray-500 mt-1">{{ $item->variant->variant_name }} · SKU: {{ $item->variant->sku }}</p>
-                            <p class="text-sm font-bold text-orange-600 mt-2">{{ number_format($item->unit_price, 0, ',', '.') }}₫</p>
-                            <p class="text-xs mt-1 {{ $item->variant->stock_quantity >= $item->quantity ? 'text-teal-600' : 'text-red-600' }}">Kho hiện có: {{ $item->variant->stock_quantity }}</p>
-                        </div>
-                        <div class="sm:w-44 flex sm:flex-col items-end justify-between gap-3">
-                            <form action="{{ route('cart.update') }}" method="POST" class="flex items-center gap-2">
-                                @csrf @method('PATCH')
-                                <input type="hidden" name="product_variant_id" value="{{ $item->variant->id }}">
-                                <input type="number" name="quantity" min="1" max="{{ max(1, $item->variant->stock_quantity) }}" value="{{ $item->quantity }}"
-                                       class="w-20 rounded-lg border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500">
-                                <button class="text-xs font-bold text-orange-600 hover:underline">Cập nhật</button>
-                            </form>
-                            <p class="font-black text-gray-900">{{ number_format($item->line_total, 0, ',', '.') }}₫</p>
-                            <form action="{{ route('cart.remove') }}" method="POST">
-                                @csrf @method('DELETE')
-                                <input type="hidden" name="product_variant_id" value="{{ $item->variant->id }}">
-                                <button class="text-xs text-red-500 hover:underline">Xóa sản phẩm</button>
-                            </form>
+                    <article class="group overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm transition hover:border-orange-200 hover:shadow-md sm:p-5" x-data="{ quantity: {{ $item->quantity }}, busy: false, submit(value) { this.quantity = Math.max(1, Math.min({{ max(1, $item->variant->stock_quantity) }}, value)); this.busy = true; this.$nextTick(() => this.$refs.updateForm.submit()); } }">
+                        <div class="flex flex-col gap-5 sm:flex-row">
+                            <a href="{{ route('shop.show', $item->variant->product->slug) }}" class="block h-36 w-full shrink-0 overflow-hidden rounded-2xl border border-orange-100 sm:h-32 sm:w-32"><x-pet-image :path="$item->variant->product->thumbnail" :alt="$item->variant->product->name" type="product" class="h-full min-h-0 w-full" /></a>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-start justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-wider text-teal-700">{{ $item->variant->product->category?->name ?? 'Sản phẩm PetStation' }}</p><a href="{{ route('shop.show', $item->variant->product->slug) }}" class="mt-1 block font-black text-slate-900 transition hover:text-orange-600">{{ $item->variant->product->name }}</a><p class="mt-1 text-sm text-stone-500">{{ $item->variant->variant_name }} · SKU {{ $item->variant->sku }}</p></div><form action="{{ route('cart.remove') }}" method="POST">@csrf @method('DELETE')<input type="hidden" name="product_variant_id" value="{{ $item->variant->id }}"><button class="grid h-9 w-9 place-items-center rounded-full text-stone-400 transition hover:bg-red-50 hover:text-red-600" aria-label="Xóa {{ $item->variant->product->name }}">✕</button></form></div>
+                                <div class="mt-5 flex flex-wrap items-end justify-between gap-4">
+                                    <div><p class="text-xs font-semibold {{ $item->variant->stock_quantity >= $item->quantity ? 'text-teal-700' : 'text-red-600' }}">Còn {{ $item->variant->stock_quantity }} sản phẩm</p><p class="mt-1 font-black text-orange-600">{{ number_format($item->unit_price, 0, ',', '.') }}₫</p></div>
+                                    <div class="text-right"><form x-ref="updateForm" action="{{ route('cart.update') }}" method="POST" class="inline-flex items-center rounded-xl border border-stone-200 bg-stone-50 p-1">@csrf @method('PATCH')<input type="hidden" name="product_variant_id" value="{{ $item->variant->id }}"><button type="button" x-on:click="submit(quantity - 1)" :disabled="quantity <= 1 || busy" class="grid h-9 w-9 place-items-center rounded-lg text-lg font-black text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-30" aria-label="Giảm số lượng">−</button><input name="quantity" x-model.number="quantity" x-on:change="submit(quantity)" type="number" min="1" max="{{ max(1, $item->variant->stock_quantity) }}" class="h-9 w-12 border-0 bg-transparent p-0 text-center text-sm font-black focus:ring-0"><button type="button" x-on:click="submit(quantity + 1)" :disabled="quantity >= {{ max(1, $item->variant->stock_quantity) }} || busy" class="grid h-9 w-9 place-items-center rounded-lg text-lg font-black text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-30" aria-label="Tăng số lượng">+</button></form><p class="mt-2 text-sm text-stone-500">Thành tiền <b class="text-slate-900">{{ number_format($item->line_total, 0, ',', '.') }}₫</b></p></div>
+                                </div>
+                            </div>
                         </div>
                     </article>
                 @endforeach
             </section>
 
-            <aside class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm lg:sticky lg:top-24">
-                <h2 class="font-black text-xl">Tóm tắt đơn hàng</h2>
-                <div class="mt-5">
+            <aside class="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm lg:sticky lg:top-28">
+                <div class="flex items-center justify-between"><h2 class="text-xl font-black text-slate-900">Tóm tắt đơn hàng</h2><span class="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-700">{{ $items->sum('quantity') }} món</span></div>
+                <div class="mt-5 rounded-2xl border p-4 {{ $voucher ? 'border-teal-200 bg-teal-50' : ($errors->has('code') ? 'border-red-300 bg-red-50' : 'border-stone-200 bg-stone-50') }}">
+                    <div class="mb-3 flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-lg {{ $voucher ? 'bg-teal-600 text-white' : 'bg-white text-orange-600' }}">%</span><div><p class="text-sm font-black">Mã ưu đãi</p><p class="text-xs {{ $voucher ? 'text-teal-700' : 'text-stone-500' }}">{{ $voucher ? 'Đã áp dụng thành công' : 'Nhập voucher của bạn' }}</p></div></div>
                     @if($voucher)
-                        <div class="rounded-xl bg-teal-50 border border-teal-200 p-3 flex items-center justify-between gap-3">
-                            <div><p class="text-xs text-teal-700">Mã đang áp dụng</p><p class="font-black text-teal-800">{{ $voucher->code }}</p></div>
-                            <form action="{{ route('cart.voucher.remove') }}" method="POST">
-                                @csrf @method('DELETE')
-                                <button class="text-xs text-red-500 hover:underline">Gỡ mã</button>
-                            </form>
-                        </div>
+                        <div class="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-white p-3"><div><p class="font-black tracking-wider text-teal-700">{{ $voucher->code }}</p><p class="text-xs text-teal-600">Tiết kiệm {{ number_format($discount, 0, ',', '.') }}₫</p></div><form action="{{ route('cart.voucher.remove') }}" method="POST">@csrf @method('DELETE')<button class="text-xs font-bold text-red-600 hover:underline">Gỡ mã</button></form></div>
                     @else
-                        <form action="{{ route('cart.voucher.apply') }}" method="POST" class="flex gap-2">
-                            @csrf
-                            <input name="code" value="{{ old('code') }}" placeholder="Nhập mã giảm giá" class="min-w-0 flex-1 rounded-xl border-gray-300 text-sm uppercase focus:border-orange-500 focus:ring-orange-500">
-                            <button class="rounded-xl bg-gray-800 text-white text-sm font-bold px-4 hover:bg-gray-700">Áp dụng</button>
-                        </form>
+                        <form action="{{ route('cart.voucher.apply') }}" method="POST" class="flex gap-2">@csrf<label class="sr-only" for="voucher-code">Mã giảm giá</label><input id="voucher-code" name="code" value="{{ old('code') }}" placeholder="VD: PETWELCOME" autocomplete="off" class="min-w-0 flex-1 rounded-xl text-sm font-bold uppercase {{ $errors->has('code') ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : 'border-stone-300 focus:border-orange-500 focus:ring-orange-500' }}"><button class="rounded-xl bg-slate-900 px-4 text-sm font-bold text-white transition hover:bg-slate-800">Áp dụng</button></form>
+                        @error('code')<p class="mt-2 flex items-center gap-1 text-xs font-semibold text-red-600"><span>✕</span> {{ $message }}</p>@enderror
                     @endif
                 </div>
-                <dl class="mt-5 space-y-3 text-sm">
-                    <div class="flex justify-between"><dt class="text-gray-600">Tạm tính</dt><dd class="font-semibold">{{ number_format($subtotal, 0, ',', '.') }}₫</dd></div>
-                    <div class="flex justify-between"><dt class="text-gray-600">Giảm giá</dt><dd class="font-semibold text-teal-600">-{{ number_format($discount, 0, ',', '.') }}₫</dd></div>
-                    <div class="border-t border-gray-200 pt-3 flex justify-between items-end"><dt class="font-black">Tổng cộng</dt><dd class="text-2xl font-black text-orange-600">{{ number_format($total, 0, ',', '.') }}₫</dd></div>
-                </dl>
-                @auth
-                    <a href="{{ route('checkout.index') }}" class="mt-5 flex justify-center rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black py-3.5">Tiến hành thanh toán</a>
-                @else
-                    <a href="{{ route('checkout.index') }}" class="mt-5 flex justify-center rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black py-3.5">Đăng nhập để thanh toán</a>
-                    <p class="text-xs text-gray-500 text-center mt-2">Giỏ hàng vẫn được giữ trong phiên đăng nhập.</p>
-                @endauth
+                <dl class="mt-5 space-y-3 text-sm"><div class="flex justify-between"><dt class="text-stone-500">Tạm tính</dt><dd class="font-bold">{{ number_format($subtotal, 0, ',', '.') }}₫</dd></div><div class="flex justify-between"><dt class="text-stone-500">Phí giao hàng</dt><dd class="font-bold text-teal-700">Tính ở bước sau</dd></div><div class="flex justify-between"><dt class="text-stone-500">Giảm giá</dt><dd class="font-bold text-teal-700">−{{ number_format($discount, 0, ',', '.') }}₫</dd></div><div class="flex items-end justify-between border-t border-stone-200 pt-4"><dt class="font-black">Tổng cộng</dt><dd class="text-2xl font-black text-orange-600">{{ number_format($total, 0, ',', '.') }}₫</dd></div></dl>
+                <a href="{{ route('checkout.index') }}" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 py-3.5 font-black text-white shadow-lg shadow-orange-100 transition hover:-translate-y-0.5 hover:bg-orange-600">{{ Auth::check() ? 'Tiến hành thanh toán' : 'Đăng nhập để thanh toán' }} <span>→</span></a>
+                <div class="mt-4 flex items-center justify-center gap-2 text-xs text-stone-500"><span>🔒</span> Giao dịch được bảo mật an toàn</div>
             </aside>
         </div>
     @endif

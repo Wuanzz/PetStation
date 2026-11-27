@@ -3,57 +3,28 @@
 @section('title', 'Đơn hàng ' . $order->order_code . ' | PetStation')
 
 @section('content')
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    @if(session('success'))
-        <div class="mb-5 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm text-teal-800">{{ session('success') }}</div>
-    @endif
+<div class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8" x-data="{ copied: '', copy(value, key) { navigator.clipboard.writeText(value).then(() => { this.copied = key; setTimeout(() => this.copied = '', 1800) }) } }">
+    <nav class="mx-auto mb-10 max-w-2xl" aria-label="Tiến trình thanh toán"><div class="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center">@foreach(['Giỏ hàng','Thanh toán','Hoàn tất'] as $step)<div class="text-center text-teal-700"><span class="mx-auto grid h-9 w-9 place-items-center rounded-full bg-teal-600 font-black text-white {{ $loop->last ? 'ring-4 ring-teal-100' : '' }}">✓</span><span class="mt-2 block text-xs font-bold">{{ $step }}</span></div>@unless($loop->last)<span class="h-1 bg-teal-600"></span>@endunless @endforeach</div></nav>
 
-    <div class="bg-white border border-gray-200 rounded-3xl p-6 md:p-9 shadow-sm">
-        <div class="text-center">
-            <div class="text-6xl">{{ $order->payment_method === 'vietqr' ? '📱' : '🎉' }}</div>
-            <h1 class="text-3xl font-black text-gray-900 mt-4">{{ $order->payment_method === 'vietqr' ? 'Hoàn tất chuyển khoản' : 'Đặt hàng thành công' }}</h1>
-            <p class="text-gray-600 mt-2">Mã đơn hàng: <strong class="text-orange-600">{{ $order->order_code }}</strong></p>
+    <div class="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
+        <header class="bg-gradient-to-br from-teal-600 to-teal-700 px-6 py-9 text-center text-white"><div class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-white/15 text-4xl ring-8 ring-white/10">{{ $order->payment_method === 'vietqr' ? '▦' : '✓' }}</div><p class="mt-5 text-xs font-bold uppercase tracking-[.2em] text-teal-100">Bước 3 · Hoàn tất</p><h1 class="mt-2 text-3xl font-black">{{ $order->payment_method === 'vietqr' ? 'Đơn hàng đã được tạo' : 'Đặt hàng thành công!' }}</h1><p class="mt-2 text-sm text-teal-50">Mã đơn hàng <b class="rounded-lg bg-white/15 px-2 py-1">{{ $order->order_code }}</b></p></header>
+
+        <div class="p-5 sm:p-8">
+            @if($order->payment_method === 'vietqr')
+                <section class="grid items-center gap-8 rounded-2xl border border-orange-200 bg-orange-50/60 p-5 md:grid-cols-[320px_1fr] md:p-7">
+                    <div class="mx-auto w-full max-w-[320px] rounded-3xl bg-white p-3 shadow-xl shadow-orange-100 ring-1 ring-stone-200"><div class="rounded-2xl border border-dashed border-orange-300 p-2"><img src="{{ $qrUrl }}" alt="Mã VietQR cho đơn {{ $order->order_code }}" class="aspect-square w-full object-contain" decoding="async"></div><p class="mt-2 text-center text-[11px] font-bold text-stone-400">VietQR · Quét bằng ứng dụng ngân hàng</p></div>
+                    <div><span class="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">Chờ chuyển khoản</span><h2 class="mt-3 text-2xl font-black">Thông tin thanh toán</h2><p class="mt-1 text-sm text-stone-500">Quét mã hoặc sao chép chính xác thông tin bên dưới.</p>
+                        <dl class="mt-5 space-y-3 text-sm"><div class="rounded-xl bg-white p-3 ring-1 ring-stone-200"><dt class="text-xs text-stone-500">Ngân hàng · Chủ tài khoản</dt><dd class="mt-1 font-black">{{ config('services.vietqr.bank_id') }} · {{ config('services.vietqr.account_name') }}</dd></div><div class="flex items-center justify-between gap-3 rounded-xl bg-white p-3 ring-1 ring-stone-200"><div><dt class="text-xs text-stone-500">Số tài khoản</dt><dd class="mt-1 text-lg font-black tracking-wider">{{ config('services.vietqr.account_no') }}</dd></div><button type="button" x-on:click="copy(@js((string) config('services.vietqr.account_no')), 'account')" class="rounded-lg bg-stone-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-stone-200" x-text="copied === 'account' ? 'Đã sao chép ✓' : 'Sao chép'"></button></div><div class="rounded-xl bg-white p-3 ring-1 ring-stone-200"><dt class="text-xs text-stone-500">Số tiền</dt><dd class="mt-1 text-2xl font-black text-orange-600">{{ number_format((float) $order->total_amount, 0, ',', '.') }}₫</dd></div><div class="flex items-center justify-between gap-3 rounded-xl bg-white p-3 ring-1 ring-stone-200"><div><dt class="text-xs text-stone-500">Nội dung chuyển khoản</dt><dd class="mt-1 font-black text-teal-700">{{ $order->order_code }}</dd></div><button type="button" x-on:click="copy(@js($order->order_code), 'content')" class="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-100" x-text="copied === 'content' ? 'Đã sao chép ✓' : 'Sao chép'"></button></div></dl>
+                        <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800"><b>Lưu ý:</b> Giữ nguyên nội dung để hệ thống đối soát nhanh và chính xác.</p><form action="{{ route('checkout.vietqr.confirm', $order->order_code) }}" method="POST" class="mt-4">@csrf<button class="w-full rounded-xl bg-teal-600 py-3 font-black text-white transition hover:bg-teal-700">Tôi đã chuyển khoản</button></form>
+                    </div>
+                </section>
+            @else
+                <p class="text-center text-stone-600">PetStation đã tiếp nhận đơn hàng và sẽ sớm liên hệ với bạn để xác nhận.</p>
+            @endif
+
+            <div class="mt-7 grid gap-5 md:grid-cols-2"><section class="rounded-2xl border border-stone-200 p-5"><div class="flex items-center gap-2"><span>📍</span><h2 class="font-black">Thông tin nhận hàng</h2></div><p class="mt-3 text-sm font-bold">{{ $order->receiver_name }} · {{ $order->receiver_phone }}</p><p class="mt-1 text-sm leading-6 text-stone-600">{{ $order->shipping_address }}</p></section><section class="rounded-2xl border border-stone-200 p-5"><div class="flex items-center gap-2"><span>🧾</span><h2 class="font-black">Tóm tắt thanh toán</h2></div><p class="mt-3 text-2xl font-black text-orange-600">{{ number_format((float) $order->total_amount, 0, ',', '.') }}₫</p><p class="mt-1 text-xs font-bold {{ $order->payment_status === 'paid' ? 'text-teal-700' : 'text-amber-700' }}">{{ $order->payment_status === 'paid' ? '✓ Đã thanh toán' : '● Chưa thanh toán' }}</p></section></div>
+            <div class="mt-8 flex flex-wrap justify-center gap-3"><a href="{{ route('my-orders.show', $order->order_code) }}" class="rounded-xl border border-stone-300 px-5 py-3 font-bold text-slate-700 hover:bg-stone-50">Theo dõi đơn hàng</a><a href="{{ route('shop.index') }}" class="rounded-xl bg-slate-900 px-6 py-3 font-bold text-white hover:bg-slate-800">Tiếp tục mua sắm</a></div>
         </div>
-
-        @if($order->payment_method === 'vietqr')
-            <div class="grid md:grid-cols-2 gap-7 mt-8 items-center bg-orange-50/70 border border-orange-100 rounded-2xl p-5 md:p-7">
-                <div class="bg-white rounded-2xl p-3 border border-gray-200 mx-auto">
-                    <img src="{{ $qrUrl }}" alt="Mã QR chuyển khoản đơn {{ $order->order_code }}" class="w-72 h-72 object-contain">
-                </div>
-                <div>
-                    <h2 class="font-black text-xl">Thông tin chuyển khoản</h2>
-                    <dl class="mt-4 space-y-3 text-sm">
-                        <div><dt class="text-gray-500">Ngân hàng</dt><dd class="font-bold">{{ config('services.vietqr.bank_id') }}</dd></div>
-                        <div><dt class="text-gray-500">Số tài khoản</dt><dd class="font-bold text-lg tracking-wide">{{ config('services.vietqr.account_no') }}</dd></div>
-                        <div><dt class="text-gray-500">Chủ tài khoản</dt><dd class="font-bold">{{ config('services.vietqr.account_name') }}</dd></div>
-                        <div><dt class="text-gray-500">Số tiền</dt><dd class="font-black text-2xl text-orange-600">{{ number_format((float) $order->total_amount, 0, ',', '.') }}₫</dd></div>
-                        <div><dt class="text-gray-500">Nội dung</dt><dd class="font-black text-teal-700">{{ $order->order_code }}</dd></div>
-                    </dl>
-                    <p class="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">Vui lòng giữ nguyên nội dung chuyển khoản để PetStation đối soát chính xác.</p>
-                    <form action="{{ route('checkout.vietqr.confirm', $order->order_code) }}" method="POST" class="mt-4">
-                        @csrf
-                        <button class="w-full rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black py-3">Tôi đã chuyển khoản</button>
-                    </form>
-                </div>
-            </div>
-        @else
-            <p class="text-center text-gray-600 mt-5">PetStation đã tiếp nhận đơn hàng và sẽ sớm liên hệ với bạn để xác nhận.</p>
-        @endif
-
-        <div class="grid md:grid-cols-2 gap-5 mt-8">
-            <section class="rounded-2xl border border-gray-200 p-5">
-                <h2 class="font-black">Thông tin nhận hàng</h2>
-                <p class="mt-3 text-sm font-semibold">{{ $order->receiver_name }} · {{ $order->receiver_phone }}</p>
-                <p class="mt-1 text-sm text-gray-600">{{ $order->shipping_address }}</p>
-            </section>
-            <section class="rounded-2xl border border-gray-200 p-5">
-                <h2 class="font-black">Tổng thanh toán</h2>
-                <p class="mt-3 text-2xl font-black text-orange-600">{{ number_format((float) $order->total_amount, 0, ',', '.') }}₫</p>
-                <p class="text-xs text-gray-500 mt-1">Trạng thái: {{ $order->payment_status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán' }}</p>
-            </section>
-        </div>
-
-        <div class="mt-8 text-center"><a href="{{ route('shop.index') }}" class="inline-flex rounded-xl bg-gray-900 hover:bg-gray-800 text-white font-bold px-6 py-3">Tiếp tục mua sắm</a></div>
     </div>
 </div>
 @endsection
