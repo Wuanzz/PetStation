@@ -73,11 +73,12 @@ class OrderController extends Controller
         $data = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'rating' => ['required', 'integer', 'between:1,5'],
-            'comment' => ['nullable', 'string', 'max:2000'],
+            'comment' => ['nullable', 'string', 'min:10', 'max:2000'],
         ], [
             'product_id.required' => 'Không xác định được sản phẩm cần đánh giá.',
             'rating.required' => 'Vui lòng chọn số sao đánh giá.',
             'rating.between' => 'Điểm đánh giá phải từ 1 đến 5 sao.',
+            'comment.min' => 'Nhận xét cần có ít nhất 10 ký tự.',
             'comment.max' => 'Nhận xét không được vượt quá 2.000 ký tự.',
         ]);
 
