@@ -4,8 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="@yield('meta_description', 'PetStation - Trạm mua sắm phụ kiện và đặt lịch Spa chăm sóc thú cưng trực tuyến')">
+    <meta name="robots" content="@yield('meta_robots', 'index, follow')">
+    <link rel="canonical" href="@yield('canonical_url', url()->current())">
     <title>@yield('title', 'PetStation - Phụ kiện & Spa Thú Cưng')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>[x-cloak]{display:none!important}</style>
+    @stack('head')
 </head>
 <body class="bg-amber-50/30 text-gray-800 flex flex-col min-h-screen font-sans">
 
@@ -18,7 +22,7 @@
             </a>
 
             <!-- Thanh tìm kiếm -->
-            <form action="{{ route('home') }}" method="GET" class="hidden md:flex flex-1 max-w-md">
+            <form action="{{ route('shop.index') }}" method="GET" class="hidden md:flex flex-1 max-w-md">
                 <input type="text" name="q" placeholder="Tìm thức ăn, sữa tắm, đồ chơi cho bé..."
                        class="w-full rounded-l-full border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500">
                 <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white px-5 rounded-r-full text-sm font-medium">
@@ -28,10 +32,22 @@
 
             <!-- Menu & Hành động -->
             <nav class="flex items-center gap-4 text-sm font-medium">
-                <a href="{{ route('home') }}" class="hover:text-orange-600">Cửa hàng</a>
-                <a href="#spa-services" class="text-teal-600 hover:text-teal-700 font-semibold">Đặt lịch Spa</a>
+                <a href="{{ route('shop.index') }}" class="{{ request()->routeIs('shop.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Cửa hàng</a>
+                <a href="{{ route('spa.index') }}" class="{{ request()->routeIs('spa.*') ? 'text-teal-700' : 'text-teal-600 hover:text-teal-700' }} font-semibold">Đặt lịch Spa</a>
+                @php
+                    $cartCount = collect(session('cart', []))->sum(fn ($item) => max(0, (int) ($item['quantity'] ?? 0)));
+                @endphp
+                <a href="{{ route('cart.index') }}" class="relative inline-flex items-center gap-1 {{ request()->routeIs('cart.*', 'checkout.*') ? 'text-orange-600' : 'hover:text-orange-600' }}" aria-label="Giỏ hàng có {{ $cartCount }} sản phẩm">
+                    <span class="text-lg">🛒</span><span class="hidden sm:inline">Giỏ hàng</span>
+                    @if($cartCount > 0)
+                        <span class="absolute -top-2 -right-3 min-w-5 h-5 px-1 rounded-full bg-orange-500 text-white text-[10px] font-black flex items-center justify-center">{{ $cartCount > 99 ? '99+' : $cartCount }}</span>
+                    @endif
+                </a>
 
                 @auth
+                    <a href="{{ route('my-orders.index') }}" class="{{ request()->routeIs('my-orders.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Đơn hàng</a>
+                    <a href="{{ route('my-appointments.index') }}" class="{{ request()->routeIs('my-appointments.*') ? 'text-teal-700' : 'hover:text-teal-700' }}">Lịch Spa</a>
+                    <a href="{{ route('my-pets.index') }}" class="{{ request()->routeIs('my-pets.*') ? 'text-orange-600' : 'hover:text-orange-600' }}">Thú cưng của tôi</a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))
                         <a href="{{ route('admin.dashboard') }}" class="bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs">
                             Trang Quản Trị
@@ -52,58 +68,13 @@
 
     <!-- NỘI DUNG CHÍNH -->
     <main class="flex-1">
+        @if(session('error'))<div class="max-w-7xl mx-auto px-4 pt-5"><div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700 text-sm">{{ session('error') }}</div></div>@endif
         @yield('content')
     </main>
 
     <!-- LỚP PHỦ THÚ CƯNG ẢO TƯƠNG TÁC (VIRTUAL SCREEN PET) -->
-    @auth
-        @php $activePet = Auth::user()->activePet; @endphp
-        @if($activePet)
-        <div x-data="{
-                posX: 40,
-                dir: 1,
-                walking: true,
-                showBubble: true,
-                message: 'Gâu gâu! Chào {{ Auth::user()->name }}, {{ $activePet->name }} ({{ $activePet->weight_kg }}kg) đang đói bụng nè!',
-                init() {
-                    setInterval(() => {
-                        if (!this.walking) return;
-                        this.posX += this.dir * 2;
-                        if (this.posX > window.innerWidth - 140) this.dir = -1;
-                        if (this.posX < 20) this.dir = 1;
-                    }, 50);
-                },
-                interact() {
-                    this.walking = !this.walking;
-                    this.showBubble = true;
-                    this.message = this.walking
-                        ? '{{ $activePet->name }} lại đi tuần tra PetStation đây!'
-                        : 'Ủa? {{ $activePet->name }} đang ngồi nghỉ! Nhấn vào để chạy tiếp nhé 🐾';
-                }
-            }"
-            :style="`left: ${posX}px`"
-            class="fixed bottom-2 z-50 select-none cursor-pointer transition-transform"
-            @click="interact()">
-
-            <!-- Bong bóng thoại -->
-            <div x-show="showBubble" x-transition
-                 class="mb-1 max-w-[220px] bg-white border-2 border-orange-400 text-gray-800 text-xs p-2.5 rounded-2xl shadow-lg relative">
-                <p x-text="message"></p>
-                <button @click.stop="showBubble = false" class="absolute -top-2 -right-2 bg-gray-200 rounded-full w-4 h-4 text-[10px] leading-none">✕</button>
-            </div>
-
-            <!-- Nhân vật Pet ảo (Có thể thay bằng Sprite Sheet CSS sau) -->
-            <div :class="dir === -1 ? 'scale-x-[-1]' : ''" class="flex flex-col items-center">
-                <div class="text-4xl drop-shadow-md animate-bounce">
-                    {{ $activePet->species === 'cat' ? '🐱' : '🐕' }}
-                </div>
-                <span class="bg-orange-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold shadow">
-                    {{ $activePet->name }}
-                </span>
-            </div>
-        </div>
-        @endif
-    @endauth
+    @php $activePet = Auth::check() ? Auth::user()->activePet : null; @endphp
+    <x-virtual-pet :pet="$activePet" />
 
     <!-- FOOTER -->
     <footer class="bg-gray-900 text-gray-300 mt-16 py-8 text-sm">
@@ -116,5 +87,6 @@
         </div>
     </footer>
 
+    @stack('scripts')
 </body>
 </html>

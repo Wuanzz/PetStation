@@ -1,0 +1,22 @@
+@extends('layouts.admin')
+
+@section('title', 'Quản lý sản phẩm - PetStation')
+@section('header_title', 'Sản phẩm & biến thể SKU')
+
+@section('content')
+<div class="flex items-center justify-between mb-5"><div><h2 class="text-xl font-black">Kho sản phẩm</h2><p class="text-sm text-gray-500 mt-1">Quản lý thông tin, hình ảnh, trạng thái và tổng tồn kho.</p></div><a href="{{ route('admin.products.create') }}" class="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-4 py-2.5 rounded-xl text-sm">+ Thêm sản phẩm</a></div>
+
+<form method="GET" class="bg-white border border-gray-200 rounded-2xl p-4 mb-5 grid md:grid-cols-[1fr_220px_180px_auto] gap-3">
+    <input name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tìm theo tên hoặc slug..." class="rounded-xl border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500">
+    <select name="category" class="rounded-xl border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500"><option value="">Tất cả danh mục</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected(($filters['category'] ?? '') == $category->id)>{{ $category->name }}</option>@endforeach</select>
+    <select name="status" class="rounded-xl border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500"><option value="">Mọi trạng thái</option><option value="active" @selected(($filters['status'] ?? '') === 'active')>Đang bán</option><option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>Đang ẩn</option></select>
+    <button class="bg-slate-800 text-white rounded-xl px-5 py-2 font-semibold text-sm">Lọc</button>
+</form>
+
+<div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-50 text-gray-600 text-left"><tr><th class="px-5 py-3">Sản phẩm</th><th class="px-5 py-3">Danh mục</th><th class="px-5 py-3 text-center">Biến thể</th><th class="px-5 py-3 text-center">Tổng tồn</th><th class="px-5 py-3">Trạng thái</th><th class="px-5 py-3 text-right">Thao tác</th></tr></thead>
+        <tbody class="divide-y divide-gray-100">@forelse($products as $product)<tr class="hover:bg-gray-50"><td class="px-5 py-3"><div class="flex items-center gap-3"><div class="w-14 h-12 rounded-lg overflow-hidden border shrink-0"><x-product-image :product="$product" class="w-full h-full object-cover"/></div><div><p class="font-semibold max-w-md line-clamp-2">{{ $product->name }}</p><p class="font-mono text-xs text-gray-400 mt-0.5">{{ $product->slug }}</p></div></div></td><td class="px-5 py-3">{{ $product->category->name }}</td><td class="px-5 py-3 text-center">{{ $product->variants_count }}</td><td class="px-5 py-3 text-center font-semibold {{ ($product->total_stock ?? 0) <= 5 ? 'text-red-600' : 'text-gray-800' }}">{{ $product->total_stock ?? 0 }}</td><td class="px-5 py-3"><span class="text-xs font-semibold {{ $product->is_active ? 'text-emerald-600' : 'text-gray-400' }}">{{ $product->is_active ? 'Đang bán' : 'Đang ẩn' }}</span></td><td class="px-5 py-3"><div class="flex justify-end gap-2"><a href="{{ route('shop.show', $product->slug) }}" target="_blank" class="text-gray-500 hover:underline">Xem</a><a href="{{ route('admin.products.edit', $product) }}" class="text-blue-600 hover:underline">Sửa</a><form method="POST" action="{{ route('admin.products.destroy', $product) }}" onsubmit="return confirm('Xóa sản phẩm sẽ xóa toàn bộ biến thể. Bạn có chắc chắn?')">@csrf @method('DELETE')<button class="text-red-600 hover:underline">Xóa</button></form></div></td></tr>@empty<tr><td colspan="6" class="px-5 py-12 text-center text-gray-500">Chưa có sản phẩm phù hợp.</td></tr>@endforelse</tbody>
+    </table></div>
+    @if($products->hasPages())<div class="p-5 border-t">{{ $products->links() }}</div>@endif
+</div>
+@endsection

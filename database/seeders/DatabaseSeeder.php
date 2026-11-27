@@ -3,14 +3,19 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\Appointment;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Pet;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Review;
 use App\Models\SpaService;
 use App\Models\SpaServicePrice;
 use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -26,7 +31,7 @@ class DatabaseSeeder extends Seeder
             'role' => 'admin',
         ]);
 
-        User::create([
+        $staff1 = User::create([
             'name' => 'Nhân viên Spa Lan Anh',
             'email' => 'staff1@petstation.vn',
             'password' => Hash::make('12345678'),
@@ -34,7 +39,7 @@ class DatabaseSeeder extends Seeder
             'role' => 'staff',
         ]);
 
-        User::create([
+        $staff2 = User::create([
             'name' => 'Nhân viên Kho Minh Tuấn',
             'email' => 'staff2@petstation.vn',
             'password' => Hash::make('12345678'),
@@ -139,5 +144,103 @@ class DatabaseSeeder extends Seeder
         SpaServicePrice::create(['spa_service_id' => $spa2->id, 'min_weight_kg' => 0, 'max_weight_kg' => 5, 'price' => 300000]);
         SpaServicePrice::create(['spa_service_id' => $spa2->id, 'min_weight_kg' => 5.01, 'max_weight_kg' => 15, 'price' => 450000]);
         SpaServicePrice::create(['spa_service_id' => $spa2->id, 'min_weight_kg' => 15.01, 'max_weight_kg' => 50, 'price' => 620000]);
+
+        // 6. Dữ liệu lịch sử trình diễn cho Dashboard (chỉ tạo khi DB chưa có lịch sử tương ứng)
+        $this->seedDashboardHistory($customer, [$staff1, $staff2], [$p1, $p2, $p3], [$spa1, $spa2]);
+    }
+
+    private function seedDashboardHistory(User $customer, array $staff, array $products, array $spaServices): void
+    {
+        DB::transaction(function () use ($customer, $staff, $products, $spaServices) {
+            $variants = ProductVariant::whereIn('product_id', collect($products)->pluck('id'))->orderBy('id')->get();
+
+            if (! Order::where(fn ($query) => $query->where('order_status', 'completed')->orWhere('payment_status', 'paid'))->exists()) {
+                foreach (range(0, 11) as $index) {
+                    $date = today()->subDays($index % 7)->setTime(9 + ($index % 8), ($index % 2) * 30);
+                    $selected = collect([
+                        $variants[$index % $variants->count()],
+                        $variants[($index + 1) % $variants->count()],
+                    ])->unique('id')->values();
+                    $lines = $selected->map(function (ProductVariant $variant, int $lineIndex) use ($index) {
+                        $quantity = 1 + (($index + $lineIndex) % 3);
+
+                        return [
+                            'variant' => $variant,
+                            'quantity' => $quantity,
+                            'unit_price' => (float) ($variant->sale_price ?? $variant->price),
+                        ];
+                    });
+                    $subtotal = $lines->sum(fn ($line) => $line['quantity'] * $line['unit_price']);
+                    $discount = $index % 4 === 0 ? min(50000, round($subtotal * 0.1)) : 0;
+
+                    $order = Order::create([
+                        'order_code' => 'DEMO-'.today()->format('Ymd').'-'.str_pad((string) ($index + 1), 4, '0', STR_PAD_LEFT),
+                        'user_id' => $customer->id,
+                        'voucher_id' => null,
+                        'receiver_name' => $customer->name,
+                        'receiver_phone' => $customer->phone,
+                        'shipping_address' => $customer->address,
+                        'note' => 'Đơn hàng lịch sử phục vụ dữ liệu trình diễn Dashboard.',
+                        'subtotal' => $subtotal,
+                        'discount_amount' => $discount,
+                        'total_amount' => $subtotal - $discount,
+                        'payment_method' => ['cod', 'vietqr', 'vnpay'][$index % 3],
+                        'payment_status' => 'paid',
+                        'order_status' => 'completed',
+                    ]);
+                    $order->forceFill(['created_at' => $date, 'updated_at' => $date])->save();
+
+                    foreach ($lines as $line) {
+                        $item = OrderItem::create([
+                            'order_id' => $order->id,
+                            'product_variant_id' => $line['variant']->id,
+                            'quantity' => $line['quantity'],
+                            'unit_price' => $line['unit_price'],
+                        ]);
+                        $item->forceFill(['created_at' => $date, 'updated_at' => $date])->save();
+                    }
+                }
+            }
+
+            $pet = Pet::where('user_id', $customer->id)->first();
+            if ($pet && ! Appointment::where('status', 'completed')->exists()) {
+                $slots = ['08:30', '10:00', '11:30', '13:30', '15:00', '16:30'];
+                foreach (range(0, 11) as $index) {
+                    $date = today()->subDays($index % 7);
+                    $service = $spaServices[$index % count($spaServices)];
+                    $price = $service->prices()->where('min_weight_kg', '<=', $pet->weight_kg)->where('max_weight_kg', '>=', $pet->weight_kg)->value('price');
+                    $createdAt = $date->copy()->setTime(8, 0);
+
+                    $appointment = Appointment::create([
+                        'booking_code' => 'DEMO-SPA-'.today()->format('Ymd').'-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
+                        'user_id' => $customer->id,
+                        'pet_id' => $pet->id,
+                        'spa_service_id' => $service->id,
+                        'staff_id' => $staff[$index % count($staff)]->id,
+                        'appointment_date' => $date->toDateString(),
+                        'time_slot' => $slots[$index % count($slots)],
+                        'total_price' => $price,
+                        'deposit_amount' => $index % 2 === 0 ? round((float) $price * 0.3) : 0,
+                        'payment_status' => 'paid',
+                        'status' => 'completed',
+                    ]);
+                    $appointment->forceFill(['created_at' => $createdAt, 'updated_at' => $createdAt])->save();
+                }
+            }
+
+            if (! Review::where('user_id', $customer->id)->exists()) {
+                $comments = [
+                    'Sản phẩm chất lượng tốt, đóng gói cẩn thận và bé rất thích.',
+                    'Giao hàng nhanh, tư vấn đúng nhu cầu chăm sóc của thú cưng.',
+                    'Đã mua lại nhiều lần, chất lượng ổn định và giá hợp lý.',
+                ];
+                foreach ($products as $index => $product) {
+                    Review::firstOrCreate(
+                        ['user_id' => $customer->id, 'product_id' => $product->id],
+                        ['rating' => [5, 4, 5][$index % 3], 'comment' => $comments[$index % 3], 'is_approved' => true]
+                    );
+                }
+            }
+        });
     }
 }
