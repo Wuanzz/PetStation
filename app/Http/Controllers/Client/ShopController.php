@@ -129,6 +129,8 @@ class ShopController extends Controller
 
         $relatedProducts = Product::query()
             ->with('variants')
+            ->withAvg(['reviews as approved_reviews_avg_rating' => fn ($query) => $query->where('is_approved', true)], 'rating')
+            ->withCount(['reviews as approved_reviews_count' => fn ($query) => $query->where('is_approved', true)])
             ->where('is_active', true)
             ->where('category_id', $product->category_id)
             ->whereKeyNot($product->id)
