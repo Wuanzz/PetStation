@@ -55,21 +55,24 @@
                 @php
                     $type = config('pets.types.' . $pet->virtual_pet_type);
                 @endphp
-                <article class="relative overflow-hidden rounded-3xl border bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg {{ $pet->is_active_pet ? 'border-orange-400 ring-4 ring-orange-100' : 'border-stone-200' }}" x-data="{ imageOk: true }">
+                <article class="relative overflow-hidden rounded-3xl border bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg {{ $pet->is_active_pet ? 'border-orange-400 ring-4 ring-orange-100' : 'border-stone-200' }}" x-data="{ action: 'happy', imageOk: true }">
                     <div class="h-2 bg-gradient-to-r {{ $pet->species === 'cat' ? 'from-amber-400 to-orange-500' : 'from-teal-500 to-orange-500' }}"></div>
                     <div class="relative bg-gradient-to-br from-orange-50 via-white to-teal-50 p-5">
                         <div class="absolute right-4 top-4 rounded-xl bg-white/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-stone-500 shadow-sm">
                             PET ID · #{{ str_pad((string) $pet->id, 5, '0', STR_PAD_LEFT) }}
                         </div>
-                        <div class="mt-6 flex items-end gap-4">
-                            <div class="grid h-28 w-32 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-orange-200 bg-white/80 p-2">
-                                <img x-show="imageOk" src="{{ asset('images/pets/'.$pet->virtual_pet_type.'/happy.gif') }}" x-on:load="imageOk = true" x-on:error="imageOk = false" alt="{{ $pet->name }} đang vui vẻ" class="h-full w-full object-contain">
+                        <div class="mt-6 flex flex-col items-center gap-4 sm:flex-row sm:items-end">
+                            <div class="shrink-0">
+                            <div class="grid h-36 w-40 place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-orange-200 bg-amber-50 p-2 shadow-inner" style="background-image: radial-gradient(circle at 20% 25%, rgba(255,255,255,.9) 0 3px, transparent 4px), linear-gradient(to top, rgba(134,239,172,.45) 0 27%, rgba(255,251,235,.94) 27% 100%); background-size: 28px 28px, 100% 100%;">
+                                <img x-show="imageOk" :src="`{{ asset('images/pets/'.$pet->virtual_pet_type) }}/${action}.gif`" x-on:load="imageOk = true" x-on:error="imageOk = false" :alt="@js($pet->name) + ' · ' + action" class="h-full w-full object-contain">
                                 <div x-show="!imageOk" x-cloak class="text-center">
                                     <span class="text-5xl">{{ $type['emoji'] ?? ($pet->species === 'cat' ? '🐱' : '🐶') }}</span>
                                     <p class="mt-1 text-[10px] font-bold text-orange-700">{{ $type['name'] ?? $pet->name }}</p>
                                 </div>
                             </div>
-                            <div class="min-w-0 pb-1">
+                            <div class="mt-2 grid grid-cols-4 gap-1" aria-label="Thử hành động của {{ $pet->name }}">@foreach(['walking'=>'Đi dạo','idle'=>'Nghỉ','happy'=>'Vui','sleeping'=>'Ngủ'] as $state => $label)<button type="button" x-on:click="action = @js($state); imageOk = true" :aria-pressed="action === @js($state)" class="rounded-md px-1 py-1.5 text-[9px] font-bold transition" :class="action === @js($state) ? 'bg-orange-500 text-white' : 'bg-white/90 text-stone-600 hover:bg-orange-100'">{{ $label }}</button>@endforeach</div>
+                            </div>
+                            <div class="min-w-0 self-stretch pb-1 text-center sm:self-auto sm:text-left">
                                 <span class="rounded-full px-2.5 py-1 text-[10px] font-black uppercase {{ $pet->species === 'cat' ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800' }}">
                                     {{ $pet->species === 'cat' ? 'Mèo' : 'Chó' }}
                                 </span>
