@@ -11,7 +11,7 @@
     <div class="mb-7"><p class="text-sm font-bold text-orange-600">THANH TOÁN AN TOÀN</p><h1 class="mt-1 text-3xl font-black text-slate-900">Hoàn tất đơn hàng</h1><p class="mt-1 text-sm text-stone-500">Kiểm tra thông tin và chọn cách thanh toán phù hợp.</p></div>
     @if($errors->any())<div class="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><p class="font-bold">Vui lòng kiểm tra lại thông tin</p><ul class="mt-1 list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
-    <form action="{{ route('checkout.store') }}" method="POST" class="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]" x-data="{ payment: @js(old('payment_method', 'cod')), submitting: false }" x-on:submit="submitting = true">
+    <form action="{{ route('checkout.store') }}" method="POST" class="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]" x-data="{ payment: @js(old('payment_method', 'cod')), submitting: false }" x-on:submit="if (submitting) { $event.preventDefault() } else { submitting = true }" :aria-busy="submitting">
         @csrf
         <div class="space-y-6">
             <section class="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm sm:p-6">

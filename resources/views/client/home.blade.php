@@ -71,7 +71,7 @@
                     $age = ['junior' => 'Nhỏ tuổi', 'adult' => 'Trưởng thành', 'senior' => 'Lớn tuổi', 'all' => 'Mọi độ tuổi'][$product->target_age] ?? 'Mọi độ tuổi';
                     $rating = round((float) ($product->approved_reviews_avg_rating ?? 0), 1);
                 @endphp
-                <article class="group flex overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
+                <article class="group flex h-full overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
                     <a href="{{ route('shop.show', $product->slug) }}" class="flex min-w-0 flex-1 flex-col">
                         <div class="relative"><x-pet-image :path="$product->thumbnail" :alt="$product->name" type="product" class="aspect-square min-h-0 w-full" />@if($discount > 0)<span class="absolute left-3 top-3 rounded-lg bg-orange-600 px-2.5 py-1 text-xs font-black text-white shadow">-{{ $discount }}%</span>@elseif($product->is_featured)<span class="absolute left-3 top-3 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-black text-white shadow">Nổi bật</span>@endif</div>
                         <div class="flex flex-1 flex-col p-4">

@@ -68,11 +68,29 @@
             ])->values()) }},
             selectedIndex: 0,
             quantity: 1,
-            init() { const available = this.variants.findIndex(variant => variant.stock > 0); this.selectedIndex = available >= 0 ? available : 0 },
+            init() {
+                const available = this.variants.findIndex(variant => variant.stock > 0)
+                this.selectedIndex = available >= 0 ? available : 0
+                this.normalizeQuantity()
+            },
             get selected() { return this.variants[this.selectedIndex] || null },
-            choose(index) { if (this.variants[index].stock > 0) { this.selectedIndex = index; this.quantity = 1 } },
-            decrease() { this.quantity = Math.max(1, this.quantity - 1) },
-            increase() { if (this.selected) this.quantity = Math.min(this.selected.stock, this.quantity + 1) },
+            get unitPrice() { return this.selected ? Number(this.selected.sale_price ?? this.selected.price) : 0 },
+            get originalUnitPrice() { return this.selected ? Number(this.selected.price) : 0 },
+            get subtotal() { return this.unitPrice * this.quantity },
+            get savings() { return Math.max(0, (this.originalUnitPrice - this.unitPrice) * this.quantity) },
+            choose(index) {
+                if (this.variants[index].stock > 0) {
+                    this.selectedIndex = index
+                    this.normalizeQuantity()
+                }
+            },
+            normalizeQuantity() {
+                const stock = Number(this.selected?.stock || 0)
+                const value = Number.parseInt(this.quantity, 10)
+                this.quantity = stock > 0 ? Math.min(stock, Math.max(1, Number.isFinite(value) ? value : 1)) : 1
+            },
+            decrease() { this.quantity--; this.normalizeQuantity() },
+            increase() { this.quantity++; this.normalizeQuantity() },
             money(value) { return new Intl.NumberFormat('vi-VN').format(value || 0) + '₫' },
             discount(variant) { return variant && variant.sale_price !== null && variant.price > variant.sale_price ? Math.round((1 - variant.sale_price / variant.price) * 100) : 0 }
         }">
@@ -92,7 +110,8 @@
 
             <template x-if="selected"><div>
                 <div class="mt-7 rounded-2xl bg-gradient-to-r from-orange-50 to-amber-50 p-4">
-                    <div class="flex flex-wrap items-baseline gap-3"><span class="text-3xl font-black text-orange-600 md:text-4xl" x-text="money(selected.sale_price ?? selected.price)"></span><span x-show="selected.sale_price !== null" class="text-lg text-stone-400 line-through" x-text="money(selected.price)"></span><span x-show="discount(selected)" class="rounded-full bg-orange-500 px-2.5 py-1 text-xs font-black text-white" x-text="'-' + discount(selected) + '%' "></span></div>
+                    <p class="mb-1 text-xs font-bold uppercase tracking-wide text-stone-500">Đơn giá</p>
+                    <div class="flex flex-wrap items-baseline gap-3"><span class="text-3xl font-black text-orange-600 md:text-4xl" x-text="money(unitPrice)"></span><span x-show="selected.sale_price !== null && selected.price > selected.sale_price" class="text-lg text-stone-400 line-through" x-text="money(originalUnitPrice)"></span><span x-show="discount(selected)" class="rounded-full bg-orange-500 px-2.5 py-1 text-xs font-black text-white" x-text="'-' + discount(selected) + '%' "></span></div>
                     <p class="mt-1 text-xs font-medium text-stone-500">Giá đã bao gồm VAT • Đổi trả theo chính sách PetStation</p>
                 </div>
 
@@ -102,8 +121,13 @@
 
                 <dl class="mt-5 grid grid-cols-2 gap-3 rounded-2xl border border-stone-100 bg-stone-50 p-4 text-sm"><div><dt class="text-stone-500">Mã SKU</dt><dd class="mt-1 font-black text-stone-800" x-text="selected.sku"></dd></div><div><dt class="text-stone-500">Tình trạng</dt><dd class="mt-1 font-black" :class="selected.stock > 0 ? 'text-teal-600' : 'text-red-600'" x-text="selected.stock > 0 ? 'Còn ' + selected.stock + ' sản phẩm' : 'Tạm hết hàng'"></dd></div></dl>
 
-                <form action="{{ route('cart.add') }}" method="POST" class="mt-6">@csrf<input type="hidden" name="product_variant_id" :value="selected.id"><div class="flex flex-col gap-3 sm:flex-row">
-                    <div class="flex h-14 items-center justify-between rounded-xl border border-stone-200 bg-white p-1 sm:w-36"><button type="button" @click="decrease()" :disabled="selected.stock === 0 || quantity <= 1" class="grid h-11 w-11 place-items-center rounded-lg text-xl font-bold text-stone-600 transition hover:bg-stone-100 disabled:opacity-30" aria-label="Giảm số lượng">−</button><input type="number" name="quantity" x-model.number="quantity" min="1" :max="Math.max(1, selected.stock)" :disabled="selected.stock === 0" class="w-10 border-0 bg-transparent p-0 text-center font-black focus:ring-0"><button type="button" @click="increase()" :disabled="selected.stock === 0 || quantity >= selected.stock" class="grid h-11 w-11 place-items-center rounded-lg text-xl font-bold text-stone-600 transition hover:bg-stone-100 disabled:opacity-30" aria-label="Tăng số lượng">+</button></div>
+                <div class="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-orange-200 bg-orange-50/70 px-4 py-3" aria-live="polite">
+                    <div><p class="text-xs font-bold uppercase tracking-wide text-stone-500">Tổng tạm tính</p><p class="mt-0.5 text-2xl font-black text-orange-600" x-text="money(subtotal)"></p></div>
+                    <div x-show="savings > 0" class="text-right"><p class="text-xs font-semibold text-stone-500">Tiết kiệm</p><p class="font-black text-teal-700" x-text="money(savings)"></p></div>
+                </div>
+
+                <form action="{{ route('cart.add') }}" method="POST" class="mt-4" @submit="normalizeQuantity()">@csrf<input type="hidden" name="product_variant_id" :value="selected.id"><div class="flex flex-col gap-3 sm:flex-row">
+                    <div class="flex h-14 items-center justify-between rounded-xl border border-stone-200 bg-white p-1 sm:w-36"><button type="button" @click="decrease()" :disabled="selected.stock === 0 || quantity <= 1" class="grid h-11 w-11 place-items-center rounded-lg text-xl font-bold text-stone-600 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Giảm số lượng">−</button><input type="number" name="quantity" x-model.number="quantity" @input="normalizeQuantity()" @change="normalizeQuantity()" @blur="normalizeQuantity()" min="1" :max="Math.max(1, selected.stock)" :disabled="selected.stock === 0" inputmode="numeric" class="w-10 border-0 bg-transparent p-0 text-center font-black focus:ring-0"><button type="button" @click="increase()" :disabled="selected.stock === 0 || quantity >= selected.stock" class="grid h-11 w-11 place-items-center rounded-lg text-xl font-bold text-stone-600 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Tăng số lượng">+</button></div>
                     <button type="submit" :disabled="selected.stock === 0" class="flex h-14 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 font-black text-white shadow-md shadow-orange-200 transition hover:bg-orange-600 hover:shadow-lg disabled:cursor-not-allowed disabled:bg-stone-300 disabled:shadow-none"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2 12h10l2-8H6M9 21h.01M17 21h.01" stroke-linecap="round" stroke-linejoin="round"/></svg><span x-text="selected.stock > 0 ? 'Thêm vào giỏ hàng' : 'Biến thể này đã hết hàng'"></span></button>
                 </div></form>
                 <div class="mt-5 grid grid-cols-3 gap-2 border-t border-stone-100 pt-5 text-center text-xs font-semibold text-stone-500"><div><span class="mb-1 block text-lg" aria-hidden="true">✓</span>Hàng chính hãng</div><div><span class="mb-1 block text-lg" aria-hidden="true">↺</span>Đổi trả dễ dàng</div><div><span class="mb-1 block text-lg" aria-hidden="true">⚡</span>Giao hàng nhanh</div></div>
