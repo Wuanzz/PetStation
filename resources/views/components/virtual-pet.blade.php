@@ -79,23 +79,30 @@
      x-on:mousemove.window.debounce.500ms="markActivity()"
      x-on:keydown.window="markActivity()"
      x-on:touchstart.window="markActivity()"
+     x-on:resize.window.debounce.150ms="keepInViewport()"
      :style="`left: ${posX}px`"
-     class="fixed bottom-3 z-50 w-36 select-none">
-    <div x-show="bubble" x-transition class="absolute bottom-full left-0 mb-2 w-64 rounded-2xl border-2 border-orange-300 bg-white p-3 text-xs text-gray-800 shadow-xl">
+     class="pointer-events-none fixed bottom-24 z-20 w-32 select-none sm:bottom-6 sm:w-36">
+    <button x-cloak x-show="minimized" x-transition type="button" x-on:click="restore()" class="pointer-events-auto ml-auto flex items-center gap-1.5 rounded-full border border-orange-200 bg-white/95 px-3 py-2 text-xs font-black text-orange-700 shadow-lg backdrop-blur" :aria-label="`Hiện lại ${name}`">
+        <span x-text="emoji"></span><span>Gọi bé</span>
+    </button>
+
+    <div x-show="!minimized" x-transition.opacity.duration.200ms class="relative">
+    <div x-show="bubble" x-transition :style="bubblePositionStyle()" class="pointer-events-auto absolute bottom-full mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border-2 border-orange-300 bg-white p-3 text-xs text-gray-800 shadow-xl">
         <button type="button" x-on:click="bubble = false" class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px]">✕</button>
         <p x-text="message" class="pr-1 leading-relaxed"></p>
         <div class="mt-2 flex flex-wrap gap-1.5 border-t border-orange-100 pt-2">
             <button type="button" x-on:click="makeHappy()" class="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-bold text-orange-700 hover:bg-orange-200">Vuốt ve</button>
             <button type="button" x-show="state !== 'sleeping'" x-on:click="goToSleep(true)" class="rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100">Cho bé ngủ</button>
             <button type="button" x-show="state === 'sleeping'" x-on:click="wakeUp()" class="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100">Đánh thức</button>
+            <button type="button" x-on:click="minimize()" class="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-bold text-stone-700 hover:bg-stone-200">Thu gọn</button>
             @auth
                 <a href="{{ route('my-pets.index') }}" class="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold text-gray-700 hover:bg-gray-200">Đổi bé</a>
             @endauth
         </div>
     </div>
 
-    <button type="button" x-on:click="makeHappy()" class="group block w-full cursor-pointer text-center" :title="`Vuốt ve ${name}`">
-        <div :class="direction < 0 ? '-scale-x-100' : ''" class="relative mx-auto h-24 w-32 transition-transform">
+    <button type="button" x-on:click="makeHappy()" class="pointer-events-auto group block w-full cursor-pointer text-center" :title="`Vuốt ve ${name}`">
+        <div :class="direction < 0 ? '-scale-x-100' : ''" class="relative mx-auto h-20 w-28 transition-transform sm:h-24 sm:w-32">
             <template x-for="petState in states" :key="petState">
                 <div x-show="state === petState" class="absolute inset-0">
                     <img x-show="imageOk[petState]" :src="`${baseUrl}/${type}/${petState}.gif`"
@@ -110,6 +117,7 @@
         </div>
         <span class="inline-block max-w-32 truncate rounded-full bg-orange-600 px-3 py-0.5 text-[10px] font-bold text-white shadow" x-text="`${name} · ${stateLabels[state]}`"></span>
     </button>
+    </div>
 </div>
 
 @once
@@ -124,6 +132,7 @@
             posX: 24,
             direction: 1,
             bubble: true,
+            minimized: false,
             message: options.messages[0],
             messageIndex: 0,
             lastActivity: Date.now(),
@@ -133,9 +142,10 @@
             manualSleep: false,
 
             init() {
+                this.keepInViewport();
                 this.movementTimer = setInterval(() => {
                     if (this.state !== 'walking') return;
-                    const maxX = Math.max(24, window.innerWidth - 170);
+                    const maxX = this.maxPosition();
                     this.posX += this.direction * 2;
                     if (this.posX >= maxX) { this.posX = maxX; this.direction = -1; }
                     if (this.posX <= 24) { this.posX = 24; this.direction = 1; }
@@ -145,6 +155,37 @@
                     if (Date.now() - this.lastActivity >= 45000 && this.state !== 'sleeping') this.goToSleep(false);
                 }, 1000);
                 setInterval(() => this.nextMessage(), 12000);
+            },
+
+            widgetWidth() {
+                return window.innerWidth < 640 ? 128 : 144;
+            },
+
+            maxPosition() {
+                return Math.max(16, window.innerWidth - this.widgetWidth() - 16);
+            },
+
+            keepInViewport() {
+                this.posX = Math.min(Math.max(16, this.posX), this.maxPosition());
+            },
+
+            bubblePositionStyle() {
+                const width = Math.min(256, window.innerWidth - 32);
+                const centeredLeft = this.posX + (this.widgetWidth() / 2) - (width / 2);
+                const viewportLeft = Math.min(Math.max(16, centeredLeft), window.innerWidth - width - 16);
+                return `left: ${viewportLeft - this.posX}px; width: ${width}px`;
+            },
+
+            minimize() {
+                this.minimized = true;
+                this.bubble = false;
+                this.manualSleep = true;
+                this.state = 'sleeping';
+            },
+
+            restore() {
+                this.minimized = false;
+                this.wakeUp();
             },
 
             markActivity() {
@@ -204,7 +245,7 @@
             },
 
             nextMessage() {
-                if (this.state === 'sleeping' || !this.messages.length) return;
+                if (this.minimized || this.state === 'sleeping' || !this.messages.length) return;
                 this.messageIndex = (this.messageIndex + 1) % this.messages.length;
                 this.message = this.messages[this.messageIndex];
                 this.bubble = true;

@@ -26,15 +26,20 @@ class OrderController extends Controller
             'status' => ['nullable', Rule::in(['pending', 'confirmed', 'shipping', 'completed', 'cancelled'])],
         ], ['status.in' => 'Trạng thái lọc không hợp lệ.']);
 
-        $orders = Order::query()
+        $baseQuery = Order::query()->where('user_id', Auth::id());
+        $statusCounts = (clone $baseQuery)
+            ->selectRaw('order_status, COUNT(*) as aggregate')
+            ->groupBy('order_status')
+            ->pluck('aggregate', 'order_status');
+
+        $orders = $baseQuery
             ->with(['items.variant.product'])
-            ->where('user_id', Auth::id())
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('order_status', $status))
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('client.orders.index', compact('orders'));
+        return view('client.orders.index', compact('orders', 'statusCounts'));
     }
 
     public function show(string $orderCode): View
@@ -68,11 +73,12 @@ class OrderController extends Controller
         $data = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'rating' => ['required', 'integer', 'between:1,5'],
-            'comment' => ['nullable', 'string', 'max:2000'],
+            'comment' => ['nullable', 'string', 'min:10', 'max:2000'],
         ], [
             'product_id.required' => 'Không xác định được sản phẩm cần đánh giá.',
             'rating.required' => 'Vui lòng chọn số sao đánh giá.',
             'rating.between' => 'Điểm đánh giá phải từ 1 đến 5 sao.',
+            'comment.min' => 'Nhận xét cần có ít nhất 10 ký tự.',
             'comment.max' => 'Nhận xét không được vượt quá 2.000 ký tự.',
         ]);
 

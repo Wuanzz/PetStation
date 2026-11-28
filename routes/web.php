@@ -11,24 +11,18 @@ use App\Http\Controllers\Admin\AppointmentManagementController;
 use App\Http\Controllers\Admin\SpaServiceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Client\PetController;
+use App\Http\Controllers\Client\HomeController;
 use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\Client\CartController;
 use App\Http\Controllers\Client\CheckoutController;
 use App\Http\Controllers\Client\OrderController;
 use App\Http\Controllers\Client\SpaBookingController;
 use App\Http\Controllers\ProfileController;
-use App\Models\Product;
-use App\Models\SpaService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 // LAYOUT KHÁCH HÀNG (Storefront)
-Route::get('/', function () {
-    $products = Product::with(['category', 'variants'])->where('is_active', true)->get();
-    $spaServices = SpaService::with('prices')->where('is_active', true)->get();
-
-    return view('client.home', compact('products', 'spaServices'));
-})->name('home');
+Route::get('/', [HomeController::class, 'index'])->name('home');
 
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('shop.show');

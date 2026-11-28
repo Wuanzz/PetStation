@@ -14,10 +14,23 @@ use Illuminate\View\View;
 
 class SpaServiceController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $services = SpaService::withCount(['prices', 'appointments'])->orderBy('name')->paginate(15);
-        return view('admin.spa-services.index', compact('services'));
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:active,inactive'],
+        ]);
+        $services = SpaService::query()
+            ->withCount(['prices', 'appointments'])
+            ->when($filters['q'] ?? null, fn ($query, $keyword) => $query
+                ->where(fn ($nested) => $nested->where('name', 'like', "%{$keyword}%")
+                    ->orWhere('slug', 'like', "%{$keyword}%")))
+            ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('is_active', true))
+            ->when(($filters['status'] ?? null) === 'inactive', fn ($query) => $query->where('is_active', false))
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString();
+        return view('admin.spa-services.index', compact('services', 'filters'));
     }
 
     public function create(): View

@@ -11,17 +11,33 @@ use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:active,inactive'],
+            'level' => ['nullable', 'in:parent,child'],
+        ]);
+
         $categories = Category::query()
             ->with('parent')
             ->withCount(['children', 'products'])
+            ->when($filters['q'] ?? null, function ($query, $keyword) {
+                $query->where(fn ($nested) => $nested
+                    ->where('name', 'like', "%{$keyword}%")
+                    ->orWhere('slug', 'like', "%{$keyword}%"));
+            })
+            ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('is_active', true))
+            ->when(($filters['status'] ?? null) === 'inactive', fn ($query) => $query->where('is_active', false))
+            ->when(($filters['level'] ?? null) === 'parent', fn ($query) => $query->whereNull('parent_id'))
+            ->when(($filters['level'] ?? null) === 'child', fn ($query) => $query->whereNotNull('parent_id'))
             ->orderByRaw('CASE WHEN parent_id IS NULL THEN id ELSE parent_id END')
             ->orderByRaw('parent_id IS NOT NULL')
             ->orderBy('name')
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('admin.categories.index', compact('categories'));
+        return view('admin.categories.index', compact('categories', 'filters'));
     }
 
     public function create()
