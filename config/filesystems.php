@@ -41,7 +41,9 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Keep public asset URLs on the same host and port as the current
+            // request (XAMPP, `artisan serve`, reverse proxies, etc.).
+            'url' => '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

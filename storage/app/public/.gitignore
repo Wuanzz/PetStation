@@ -1,11 +1,11 @@
 *
 !.gitignore
 !categories/
-categories/*
 !categories/.gitkeep
+!categories/*.png
 !products/
-products/*
 !products/.gitkeep
+!products/*.png
 !spa-services/
-spa-services/*
 !spa-services/.gitkeep
+!spa-services/*.png
