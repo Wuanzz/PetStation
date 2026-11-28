@@ -9,6 +9,7 @@ use App\Services\Chat\ChatGuardrailService;
 use App\Services\Chat\GeminiChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ChatController extends Controller
 {
@@ -27,14 +28,22 @@ class ChatController extends Controller
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:'.ChatGuardrailService::MAX_INPUT_LENGTH],
+            'request_id' => ['sometimes', 'uuid'],
         ]);
         $message = trim($validated['message']);
+        $requestId = $validated['request_id'] ?? (string) Str::uuid();
+
+        if ($cached = $this->conversations->responseForRequest($request, $requestId)) {
+            return response()->json($cached);
+        }
 
         if ($refusal = $this->guardrail->inspect($message)) {
             $this->conversations->append($request, 'user', $message);
             $this->conversations->append($request, 'assistant', $refusal);
+            $response = ['message' => $refusal, 'links' => []];
+            $this->conversations->rememberResponse($request, $requestId, $response);
 
-            return response()->json(['message' => $refusal, 'links' => []]);
+            return response()->json($response);
         }
 
         $built = $this->contextBuilder->build($message, $request->user());
@@ -42,8 +51,10 @@ class ChatController extends Controller
             $answer = $this->guardrail->redactOutput($built['direct_response']);
             $this->conversations->append($request, 'user', $message);
             $this->conversations->append($request, 'assistant', $answer);
+            $response = ['message' => $answer, 'links' => $built['links']];
+            $this->conversations->rememberResponse($request, $requestId, $response);
 
-            return response()->json(['message' => $answer, 'links' => $built['links']]);
+            return response()->json($response);
         }
 
         $result = $this->gemini->reply(
@@ -55,6 +66,10 @@ class ChatController extends Controller
         if ($result['ok']) {
             $this->conversations->append($request, 'user', $message);
             $this->conversations->append($request, 'assistant', $result['message']);
+            $this->conversations->rememberResponse($request, $requestId, [
+                'message' => $result['message'],
+                'links' => $built['links'],
+            ]);
         }
 
         return response()->json([

@@ -94,6 +94,7 @@
 
     @php $activePet = Auth::check() ? Auth::user()->activePet : null; @endphp
     <x-virtual-pet :pet="$activePet" />
+    <x-chat-widget />
 
     <footer class="mt-20 bg-slate-900 pb-40 pt-14 text-sm text-slate-300 lg:pb-12">
         <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">

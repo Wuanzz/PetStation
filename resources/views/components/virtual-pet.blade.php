@@ -80,6 +80,7 @@
      x-on:keydown.window="markActivity()"
      x-on:touchstart.window="markActivity()"
      x-on:resize.window.debounce.150ms="keepInViewport()"
+     x-on:petstation-chat-state.window="handleChatState($event.detail.open)"
      :style="`left: ${posX}px`"
      class="pointer-events-none fixed bottom-24 z-20 w-32 select-none sm:bottom-6 sm:w-36">
     <button x-cloak x-show="minimized" x-transition type="button" x-on:click="restore()" class="pointer-events-auto ml-auto flex items-center gap-1.5 rounded-full border border-orange-200 bg-white/95 px-3 py-2 text-xs font-black text-orange-700 shadow-lg backdrop-blur" :aria-label="`Hiện lại ${name}`">
@@ -143,6 +144,7 @@
             stateTimer: null,
             sleepTimer: null,
             manualSleep: false,
+            minimizedByChat: false,
 
             init() {
                 this.keepInViewport();
@@ -188,6 +190,19 @@
                 this.bubble = false;
                 this.manualSleep = true;
                 this.state = 'sleeping';
+            },
+
+            handleChatState(isOpen) {
+                if (isOpen) {
+                    this.minimizedByChat = !this.minimized;
+                    this.posX = 16;
+                    this.minimize();
+                    return;
+                }
+                if (this.minimizedByChat) {
+                    this.minimizedByChat = false;
+                    this.restore();
+                }
             },
 
             restore() {

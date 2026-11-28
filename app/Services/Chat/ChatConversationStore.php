@@ -9,7 +9,11 @@ class ChatConversationStore
 {
     private const SESSION_KEY = 'petstation_chat.history';
 
+    private const REQUESTS_KEY = 'petstation_chat.requests';
+
     private const MAX_MESSAGES = 18;
+
+    private const MAX_REQUESTS = 10;
 
     /** @return list<array{role: string, text: string}> */
     public function history(Request $request): array
@@ -32,6 +36,25 @@ class ChatConversationStore
 
     public function clear(Request $request): void
     {
-        $request->session()->forget(self::SESSION_KEY);
+        $request->session()->forget([self::SESSION_KEY, self::REQUESTS_KEY]);
+    }
+
+    /** @return array{message: string, links: array<int, array{label: string, url: string}>}|null */
+    public function responseForRequest(Request $request, string $requestId): ?array
+    {
+        $responses = $request->session()->get(self::REQUESTS_KEY, []);
+        $response = is_array($responses) ? ($responses[$requestId] ?? null) : null;
+
+        return is_array($response) && isset($response['message'], $response['links']) ? $response : null;
+    }
+
+    /** @param array{message: string, links: array<int, array{label: string, url: string}>} $response */
+    public function rememberResponse(Request $request, string $requestId, array $response): void
+    {
+        $responses = $request->session()->get(self::REQUESTS_KEY, []);
+        $responses = is_array($responses) ? $responses : [];
+        $responses[$requestId] = $response;
+
+        $request->session()->put(self::REQUESTS_KEY, array_slice($responses, -self::MAX_REQUESTS, null, true));
     }
 }
