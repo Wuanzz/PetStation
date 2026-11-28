@@ -49,4 +49,14 @@ return [
         'timeout_minutes' => env('VNPAY_TIMEOUT_MINUTES', 15),
     ],
 
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 15),
+        'connect_timeout' => (int) env('GEMINI_CONNECT_TIMEOUT', 5),
+        'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 700),
+        'enabled' => filter_var(env('GEMINI_CHAT_ENABLED', true), FILTER_VALIDATE_BOOL),
+    ],
+
 ];
