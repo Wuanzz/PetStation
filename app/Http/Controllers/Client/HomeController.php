@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Review;
 use App\Models\SpaService;
 use Illuminate\View\View;
 
@@ -23,7 +24,7 @@ class HomeController extends Controller
         $products = Product::query()
             ->with([
                 'category:id,name,slug',
-                'variants' => fn ($query) => $query->orderByRaw('COALESCE(sale_price, price)')->orderBy('price'),
+                'variants' => fn ($query) => $query->where('is_active', true)->orderByRaw('COALESCE(sale_price, price)')->orderBy('price'),
             ])
             ->withAvg(['reviews as approved_reviews_avg_rating' => fn ($query) => $query->where('is_approved', true)], 'rating')
             ->withCount(['reviews as approved_reviews_count' => fn ($query) => $query->where('is_approved', true)])
@@ -41,6 +42,11 @@ class HomeController extends Controller
             ->limit(3)
             ->get();
 
-        return view('client.home', compact('categories', 'products', 'spaServices'));
+        $ratingSummary = Review::query()
+            ->where('is_approved', true)
+            ->selectRaw('COUNT(*) as review_count, AVG(rating) as average_rating')
+            ->first();
+
+        return view('client.home', compact('categories', 'products', 'spaServices', 'ratingSummary'));
     }
 }

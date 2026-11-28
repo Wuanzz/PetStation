@@ -37,7 +37,7 @@
                     </div>
                 </div>
             </div>
-            <div class="absolute -right-2 top-14 rounded-2xl border border-white bg-white p-3 shadow-xl sm:-right-6"><p class="text-xs font-bold text-stone-500">Khách hàng hài lòng</p><p class="mt-1 font-black text-slate-900"><span class="text-amber-400">★★★★★</span> 4.9/5</p></div>
+            <div class="absolute -right-2 top-14 rounded-2xl border border-white bg-white p-3 shadow-xl sm:-right-6"><p class="text-xs font-bold text-stone-500">Khách hàng hài lòng</p>@if((int) ($ratingSummary->review_count ?? 0) > 0)<div class="mt-1 flex items-center gap-2"><x-rating-stars :value="$ratingSummary->average_rating" :count="$ratingSummary->review_count" size="xs" /><span class="font-black text-slate-900">{{ number_format((float) $ratingSummary->average_rating, 1, ',', '.') }}/5</span></div>@else<p class="mt-1 font-black text-teal-700">Được chăm sóc bằng cả yêu thương</p>@endif</div>
         </div>
     </div>
 </section>
@@ -77,7 +77,7 @@
                         <div class="flex flex-1 flex-col p-4">
                             <div class="flex flex-wrap gap-1.5"><span class="rounded-full bg-orange-50 px-2 py-1 text-[10px] font-bold text-orange-700">{{ $species }}</span><span class="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-bold text-stone-600">{{ $age }}</span></div>
                             <h3 class="mt-3 line-clamp-2 min-h-12 font-bold leading-6 text-slate-900 transition group-hover:text-orange-600">{{ $product->name }}</h3>
-                            <div class="mt-2 flex items-center gap-2 text-xs"><span class="tracking-tight text-amber-400">{{ str_repeat('★', (int) round($rating)) }}{{ str_repeat('☆', 5 - (int) round($rating)) }}</span><span class="text-stone-400">{{ $rating > 0 ? number_format($rating, 1) : 'Mới' }} ({{ $product->approved_reviews_count }})</span></div>
+                            <div class="mt-2 flex items-center gap-2 text-xs"><x-rating-stars :value="$rating" :count="$product->approved_reviews_count" size="xs" />@if($product->approved_reviews_count > 0)<span class="text-stone-400">{{ number_format($rating, 1, ',', '.') }} ({{ $product->approved_reviews_count }})</span>@endif</div>
                             <div class="mt-auto pt-4"><p class="text-lg font-black text-orange-600">@if($minimumPrice !== null){{ number_format($minimumPrice, 0, ',', '.') }}đ@if($maximumPrice > $minimumPrice) <span class="text-xs font-semibold text-stone-400">– {{ number_format($maximumPrice, 0, ',', '.') }}đ</span>@endif @else Liên hệ @endif</p>@if($saleVariant)<p class="mt-0.5 text-xs text-stone-400 line-through">{{ number_format($saleVariant->price, 0, ',', '.') }}đ</p>@else<p class="mt-0.5 text-xs font-medium text-stone-400">{{ $product->category?->name }}</p>@endif</div>
                         </div>
                     </a>

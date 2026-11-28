@@ -45,7 +45,7 @@ class ShopController extends Controller
         }
 
         $query = Product::query()
-            ->with(['category', 'variants' => fn ($query) => $query->orderBy('price')])
+            ->with(['category', 'variants' => fn ($query) => $query->where('is_active', true)->orderBy('price')])
             ->withAvg(['reviews as approved_reviews_avg_rating' => fn ($query) => $query->where('is_approved', true)], 'rating')
             ->withCount(['reviews as approved_reviews_count' => fn ($query) => $query->where('is_approved', true)])
             ->where('is_active', true)
@@ -79,6 +79,7 @@ class ShopController extends Controller
 
         if (isset($filters['min_price']) || isset($filters['max_price'])) {
             $query->whereHas('variants', function (Builder $query) use ($filters) {
+                $query->where('is_active', true);
                 if (isset($filters['min_price'])) {
                     $query->whereRaw('COALESCE(sale_price, price) >= ?', [$filters['min_price']]);
                 }
@@ -118,20 +119,22 @@ class ShopController extends Controller
         $product = Product::query()
             ->with([
                 'category',
-                'variants' => fn ($query) => $query->orderBy('price'),
+                'variants' => fn ($query) => $query->where('is_active', true)->orderBy('price'),
                 'reviews' => fn ($query) => $query->where('is_approved', true)->with('user')->latest(),
             ])
             ->withAvg(['reviews as approved_reviews_avg_rating' => fn ($query) => $query->where('is_approved', true)], 'rating')
             ->withCount(['reviews as approved_reviews_count' => fn ($query) => $query->where('is_approved', true)])
             ->where('slug', $slug)
             ->where('is_active', true)
+            ->whereHas('category', fn (Builder $query) => $query->where('is_active', true))
             ->firstOrFail();
 
         $relatedProducts = Product::query()
-            ->with('variants')
+            ->with(['variants' => fn ($query) => $query->where('is_active', true)])
             ->withAvg(['reviews as approved_reviews_avg_rating' => fn ($query) => $query->where('is_approved', true)], 'rating')
             ->withCount(['reviews as approved_reviews_count' => fn ($query) => $query->where('is_approved', true)])
             ->where('is_active', true)
+            ->whereHas('category', fn (Builder $query) => $query->where('is_active', true))
             ->where('category_id', $product->category_id)
             ->whereKeyNot($product->id)
             ->latest()

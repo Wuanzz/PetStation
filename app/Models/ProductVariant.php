@@ -13,6 +13,7 @@ class ProductVariant extends Model
         'price',
         'sale_price',
         'stock_quantity',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -21,6 +22,7 @@ class ProductVariant extends Model
             'price' => 'decimal:0',
             'sale_price' => 'decimal:0',
             'stock_quantity' => 'integer',
+            'is_active' => 'boolean',
         ];
     }
 

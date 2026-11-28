@@ -33,10 +33,11 @@ class SpaBookingController extends Controller
         $pets = Auth::check()
             ? Pet::where('user_id', Auth::id())->orderByDesc('is_active_pet')->orderBy('name')->get()
             : collect();
-        $crossSellProducts = Product::with(['variants' => fn ($query) => $query->where('stock_quantity', '>', 0)->orderByRaw('COALESCE(sale_price, price)')])
+        $crossSellProducts = Product::with(['variants' => fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0)->orderByRaw('COALESCE(sale_price, price)')])
             ->where('is_active', true)
+            ->whereHas('category', fn ($query) => $query->where('is_active', true))
             ->whereNotNull('care_tag')
-            ->whereHas('variants', fn ($query) => $query->where('stock_quantity', '>', 0))
+            ->whereHas('variants', fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0))
             ->get()
             ->groupBy('care_tag')
             ->map(fn ($products) => $products->take(4));
@@ -131,7 +132,8 @@ class SpaBookingController extends Controller
                 'time_slot' => $data['time_slot'],
                 'total_price' => $price->price,
                 'deposit_amount' => $isDeposit ? round((float) $price->price * 0.3) : 0,
-                'payment_status' => $isDeposit ? 'deposited' : 'unpaid',
+                'payment_method' => $data['payment_method'],
+                'payment_status' => 'unpaid',
                 'status' => 'pending',
             ]);
         }, 3);
@@ -147,10 +149,11 @@ class SpaBookingController extends Controller
             ->where('booking_code', $bookingCode)
             ->firstOrFail();
 
-        $products = Product::with(['variants' => fn ($query) => $query->where('stock_quantity', '>', 0)])
+        $products = Product::with(['variants' => fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0)])
             ->where('is_active', true)
+            ->whereHas('category', fn ($query) => $query->where('is_active', true))
             ->where('care_tag', $appointment->spaService->related_care_tag)
-            ->whereHas('variants', fn ($query) => $query->where('stock_quantity', '>', 0))
+            ->whereHas('variants', fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0))
             ->take(4)
             ->get();
 
@@ -180,10 +183,45 @@ class SpaBookingController extends Controller
             if (Carbon::parse($appointment->appointment_date->format('Y-m-d').' '.$appointment->time_slot)->lte(now())) {
                 throw ValidationException::withMessages(['appointment' => 'Lịch đã đến giờ và không thể tự hủy. Vui lòng liên hệ PetStation.']);
             }
-            $appointment->update(['status' => 'cancelled']);
+            $payload = ['status' => 'cancelled'];
+            if ($appointment->payment_status === 'deposited') {
+                $note = 'Lịch hẹn đã hủy. Tiền cọc đã đối soát đang chờ nhân viên xử lý hoàn cọc; hệ thống không tự động hoàn tiền.';
+                $payload['refund_status'] = 'pending';
+                $payload['refund_note'] = $note;
+                $appointment->paymentEvents()->create([
+                    'actor_id' => Auth::id(),
+                    'event_type' => 'refund_requested_on_cancel',
+                    'from_status' => 'deposited',
+                    'to_status' => 'refund_pending',
+                    'note' => $note,
+                ]);
+            }
+            $appointment->update($payload);
         });
 
         return back()->with('success', 'Đã hủy lịch hẹn và giải phóng khung giờ.');
+    }
+
+    public function confirmVietQr(string $bookingCode): RedirectResponse
+    {
+        $appointment = Appointment::query()
+            ->where('user_id', Auth::id())
+            ->where('booking_code', $bookingCode)
+            ->where('payment_method', 'vietqr')
+            ->firstOrFail();
+
+        if (! $appointment->payment_claimed_at) {
+            $appointment->update(['payment_claimed_at' => now()]);
+            $appointment->paymentEvents()->create([
+                'actor_id' => Auth::id(),
+                'event_type' => 'customer_claimed_transfer',
+                'from_status' => $appointment->payment_status,
+                'to_status' => $appointment->payment_status,
+                'note' => 'Khách hàng báo đã chuyển khoản VietQR; chờ nhân viên đối soát.',
+            ]);
+        }
+
+        return back()->with('success', 'Đã ghi nhận thông báo chuyển khoản. Trạng thái đặt cọc chỉ được cập nhật sau khi nhân viên đối soát.');
     }
 
     private function slotAvailability(Carbon $date, int $petId): array

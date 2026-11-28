@@ -46,6 +46,7 @@ return [
         'hash_secret' => env('VNPAY_HASH_SECRET'),
         'url' => env('VNPAY_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),
         'return_url' => env('VNPAY_RETURN_URL', 'http://127.0.0.1:8000/checkout/vnpay-return'),
+        'timeout_minutes' => env('VNPAY_TIMEOUT_MINUTES', 15),
     ],
 
 ];

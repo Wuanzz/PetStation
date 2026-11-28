@@ -88,6 +88,28 @@ class OrderLifecycleService
         }, 3);
     }
 
+    public function expireVnpay(Order $order): bool
+    {
+        return DB::transaction(function () use ($order): bool {
+            $lockedOrder = Order::query()->whereKey($order->getKey())->lockForUpdate()->first();
+
+            if (! $lockedOrder
+                || $lockedOrder->payment_method !== 'vnpay'
+                || $lockedOrder->payment_status !== 'unpaid'
+                || $lockedOrder->order_status !== 'pending'
+                || ! $lockedOrder->payment_expires_at
+                || $lockedOrder->payment_expires_at->isFuture()) {
+                return false;
+            }
+
+            $this->restoreInventory($lockedOrder);
+            $this->releaseVoucher($lockedOrder);
+            $lockedOrder->update(['order_status' => 'cancelled']);
+
+            return true;
+        }, 3);
+    }
+
     private function restoreInventory(Order $order): void
     {
         $items = $order->items()->orderBy('product_variant_id')->lockForUpdate()->get();
