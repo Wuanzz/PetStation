@@ -41,8 +41,9 @@ class SpaBookingController extends Controller
             ->get()
             ->groupBy('care_tag')
             ->map(fn ($products) => $products->take(4));
+        $heroService = $services->firstWhere('slug', 'combo-spa-toan-dien-7-buoc') ?? $services->first();
 
-        return view('client.spa.index', compact('services', 'pets', 'crossSellProducts'));
+        return view('client.spa.index', compact('services', 'pets', 'crossSellProducts', 'heroService'));
     }
 
     public function availability(Request $request): JsonResponse

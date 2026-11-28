@@ -5,39 +5,52 @@
 @section('canonical_url', route('home'))
 
 @section('content')
-<section class="relative overflow-hidden bg-gradient-to-br from-amber-50 via-orange-50/70 to-teal-50">
+@php
+    $heroVariant = $heroProduct?->variants->first(fn ($variant) => (float) $variant->price > 0);
+    $heroPrice = $heroVariant ? (float) ($heroVariant->sale_price ?? $heroVariant->price) : null;
+@endphp
+<section class="relative z-30 overflow-hidden bg-amber-50 bg-gradient-to-br from-amber-50 via-orange-50/70 to-teal-50">
     <div class="absolute -left-24 top-20 h-72 w-72 rounded-full bg-orange-200/30 blur-3xl"></div>
     <div class="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-teal-200/30 blur-3xl"></div>
-    <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-2 lg:px-8 lg:py-24">
+    <div class="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-[.92fr_1.08fr] lg:px-8 lg:py-20">
         <div>
             <span class="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white/80 px-4 py-2 text-xs font-black uppercase tracking-[0.16em] text-orange-700 shadow-sm"><span class="text-base">🐾</span> Trạm yêu thương cho mọi bé cưng</span>
-            <h1 class="mt-6 text-4xl font-black leading-[1.08] tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">Chăm boss khỏe đẹp,<br><span class="bg-gradient-to-r from-orange-600 to-teal-600 bg-clip-text text-transparent">trọn vẹn mỗi ngày.</span></h1>
+            <h1 class="mt-6 text-4xl font-black leading-[1.08] tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">Chăm bé khỏe đẹp,<br><span class="bg-gradient-to-r from-orange-600 to-teal-600 bg-clip-text text-transparent">trọn vẹn mỗi ngày.</span></h1>
             <p class="mt-6 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">Từ dinh dưỡng chính hãng, phụ kiện phù hợp đến Spa chuyên nghiệp — PetStation kết nối mọi nhu cầu chăm sóc thú cưng trong một trải nghiệm thân thiện.</p>
             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                <a href="{{ route('shop.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-orange-600">Khám phá Cửa hàng <span>→</span></a>
-                <a href="{{ route('spa.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-teal-200 transition hover:-translate-y-0.5 hover:bg-teal-700"><span>✂️</span> Đặt lịch Spa ngay</a>
+                <a href="{{ route('shop.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600 focus:ring-offset-2">Khám phá Cửa hàng <span aria-hidden="true">→</span></a>
+                <a href="{{ route('spa.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-teal-200 transition hover:-translate-y-0.5 hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-2"><span aria-hidden="true">✂️</span> Đặt lịch Spa ngay</a>
             </div>
-            <div class="mt-9 grid grid-cols-3 gap-2 sm:gap-4">
-                <div class="rounded-2xl border border-white/80 bg-white/75 p-3 shadow-sm backdrop-blur sm:p-4"><p class="text-xl font-black text-orange-600 sm:text-2xl">48+</p><p class="mt-1 text-[10px] font-semibold leading-4 text-slate-500 sm:text-xs">Sản phẩm chính hãng</p></div>
-                <div class="rounded-2xl border border-white/80 bg-white/75 p-3 shadow-sm backdrop-blur sm:p-4"><p class="text-xl font-black text-teal-600 sm:text-2xl">12</p><p class="mt-1 text-[10px] font-semibold leading-4 text-slate-500 sm:text-xs">Giống thú cưng đồng hành</p></div>
-                <div class="rounded-2xl border border-white/80 bg-white/75 p-3 shadow-sm backdrop-blur sm:p-4"><p class="text-xl font-black text-orange-600 sm:text-2xl">24/7</p><p class="mt-1 text-[10px] font-semibold leading-4 text-slate-500 sm:text-xs">Đặt lịch Spa trực tuyến</p></div>
+            <div class="mt-9 flex flex-wrap gap-x-6 gap-y-3 text-sm font-bold text-slate-700">
+                <span class="inline-flex items-center gap-2"><span class="grid h-6 w-6 place-items-center rounded-full bg-orange-100 text-orange-700" aria-hidden="true">✓</span> Chọn theo nhu cầu của bé</span>
+                <span class="inline-flex items-center gap-2"><span class="grid h-6 w-6 place-items-center rounded-full bg-teal-100 text-teal-800" aria-hidden="true">✓</span> Đặt Spa theo hồ sơ</span>
             </div>
         </div>
 
-        <div class="relative mx-auto w-full max-w-xl lg:mx-0">
-            <div class="rounded-[2rem] border border-white/80 bg-white/70 p-4 shadow-2xl shadow-orange-200/50 backdrop-blur sm:p-6">
-                <div class="relative min-h-[390px] overflow-hidden rounded-3xl bg-gradient-to-br from-orange-400 via-orange-500 to-amber-400 p-7 text-white sm:min-h-[450px] sm:p-10">
-                    <div class="absolute -right-16 -top-16 h-52 w-52 rounded-full border-[32px] border-white/10"></div>
-                    <div class="absolute -bottom-14 -left-14 h-44 w-44 rounded-full bg-teal-600/30"></div>
-                    <p class="relative text-sm font-bold text-orange-50">PETSTATION CARE CLUB</p>
-                    <p class="relative mt-3 max-w-xs text-3xl font-black leading-tight sm:text-4xl">Mỗi bé cưng đều xứng đáng được chăm sóc riêng.</p>
-                    <div class="absolute bottom-8 left-7 right-7 flex items-end justify-between sm:bottom-10 sm:left-10 sm:right-10">
-                        <div class="rounded-2xl bg-white/95 p-4 text-slate-800 shadow-xl"><p class="text-xs font-bold text-stone-500">Hôm nay bé cần gì?</p><div class="mt-2 flex gap-2"><span class="rounded-lg bg-orange-100 px-2.5 py-1.5 text-xs font-bold text-orange-700">Dinh dưỡng</span><span class="rounded-lg bg-teal-100 px-2.5 py-1.5 text-xs font-bold text-teal-700">Spa</span></div></div>
-                        <div class="text-7xl drop-shadow-xl sm:text-8xl" aria-hidden="true">🐶</div>
-                    </div>
+        <div class="mx-auto w-full max-w-xl lg:mx-0">
+            <div class="rounded-[2rem] border border-white/90 bg-white/75 p-3 shadow-2xl shadow-orange-200/50 backdrop-blur sm:p-5">
+                <div class="overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-amber-100 via-orange-100 to-teal-100">
+                    <x-pet-image :path="$heroSpaService?->image" :alt="$heroSpaService?->name ?? 'Trải nghiệm chăm sóc thú cưng PetStation'" type="spa" fit="cover" :priority="true" class="aspect-square min-h-0 w-full" />
                 </div>
             </div>
-            <div class="absolute -right-2 top-14 rounded-2xl border border-white bg-white p-3 shadow-xl sm:-right-6"><p class="text-xs font-bold text-stone-500">Khách hàng hài lòng</p>@if((int) ($ratingSummary->review_count ?? 0) > 0)<div class="mt-1 flex items-center gap-2"><x-rating-stars :value="$ratingSummary->average_rating" :count="$ratingSummary->review_count" size="xs" /><span class="font-black text-slate-900">{{ number_format((float) $ratingSummary->average_rating, 1, ',', '.') }}/5</span></div>@else<p class="mt-1 font-black text-teal-700">Được chăm sóc bằng cả yêu thương</p>@endif</div>
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                @if($heroSpaService)
+                    <div class="rounded-2xl border border-teal-100 bg-white/95 p-4 shadow-lg backdrop-blur">
+                        <p class="text-[10px] font-black uppercase tracking-[.16em] text-teal-700">Khoảnh khắc chăm sóc</p>
+                        <p class="mt-1 line-clamp-2 text-sm font-black text-slate-900">{{ $heroSpaService->name }}</p>
+                        <p class="mt-1 text-xs font-semibold text-slate-500">{{ $heroSpaService->duration_minutes }} phút · theo hồ sơ của bé</p>
+                    </div>
+                @endif
+                @if($heroProduct)
+                <div class="rounded-2xl border border-orange-100 bg-white/95 p-4 shadow-lg backdrop-blur">
+                    <p class="text-[10px] font-black uppercase tracking-[.16em] text-orange-700">Sản phẩm nổi bật</p>
+                    <p class="mt-1 line-clamp-2 text-sm font-black text-slate-900">{{ $heroProduct->name }}</p>
+                    @if($heroPrice !== null)<p class="mt-1 text-xs font-semibold text-slate-500">Từ {{ number_format($heroPrice, 0, ',', '.') }}đ</p>@endif
+                </div>
+                @endif
+                <div class="rounded-2xl border border-amber-100 bg-white/95 p-4 shadow-lg backdrop-blur"><p class="text-[10px] font-bold uppercase tracking-wide text-stone-500">Trải nghiệm từ khách hàng</p>@if((int) ($ratingSummary->review_count ?? 0) > 0)<div class="mt-2 flex flex-wrap items-center gap-2"><x-rating-stars :value="$ratingSummary->average_rating" :count="$ratingSummary->review_count" size="xs" /><span class="text-sm font-black text-slate-900">{{ number_format((float) $ratingSummary->average_rating, 1, ',', '.') }}/5</span></div><p class="mt-1 text-[11px] font-semibold text-stone-500">Từ {{ number_format((int) $ratingSummary->review_count, 0, ',', '.') }} đánh giá đã duyệt</p>@else<p class="mt-1 text-sm font-black text-teal-800">Tận tâm trong từng lần chăm sóc</p>@endif</div>
+            </div>
         </div>
     </div>
 </section>
@@ -89,13 +102,16 @@
     </section>
 </div>
 
-<section class="bg-teal-700 py-20 text-white">
+<section class="relative overflow-hidden bg-gradient-to-br from-teal-800 via-teal-700 to-slate-800 py-20 text-white">
+    <div class="absolute -left-24 top-8 h-72 w-72 rounded-full bg-amber-300/10 blur-3xl"></div>
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div class="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end"><div><p class="text-xs font-black uppercase tracking-[0.18em] text-teal-200">Spa & tạo kiểu</p><h2 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Thư giãn, sạch thơm và khỏe đẹp hơn.</h2><p class="mt-4 leading-7 text-teal-100">Quy trình vệ sinh an toàn, chuyên viên tận tâm và bảng giá minh bạch theo cân nặng của bé.</p><a href="{{ route('spa.index') }}" class="mt-7 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-orange-600">Đặt lịch Spa ngay →</a></div>
+        <div class="relative grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-center"><div><p class="text-xs font-black uppercase tracking-[0.18em] text-amber-300">Nhật ký chăm sóc tại Spa</p><h2 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Mỗi bộ lông có một câu chuyện riêng.</h2><p class="mt-4 leading-7 text-teal-50">Chọn trải nghiệm theo tình trạng da lông, cân nặng và điều bé cảm thấy thoải mái — từ buổi vệ sinh nhẹ nhàng đến tạo kiểu chỉn chu.</p><a href="{{ route('spa.index') }}" class="mt-7 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-950/20 transition hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-300 focus:ring-offset-2 focus:ring-offset-teal-800">Tìm gói Spa cho bé →</a></div>
             <div class="grid gap-4 sm:grid-cols-3">
-                @foreach($spaServices as $spa)
-                    <article class="overflow-hidden rounded-2xl bg-white text-slate-800 shadow-xl"><x-pet-image :path="$spa->image" :alt="$spa->name" type="spa" class="aspect-square min-h-0 w-full" /><div class="p-4"><h3 class="line-clamp-2 font-bold">{{ $spa->name }}</h3><div class="mt-3 flex items-center justify-between text-xs"><span class="font-semibold text-stone-500">{{ $spa->duration_minutes }} phút</span><span class="font-black text-teal-700">Từ {{ number_format($spa->prices->min('price') ?? 0, 0, ',', '.') }}đ</span></div></div></article>
-                @endforeach
+                @forelse($spaServices as $spa)
+                    <article class="overflow-hidden rounded-2xl border border-white/15 bg-white text-slate-800 shadow-xl"><x-pet-image :path="$spa->image" :alt="$spa->name" type="spa" class="aspect-square min-h-0 w-full" /><div class="p-4"><h3 class="line-clamp-2 font-bold">{{ $spa->name }}</h3><div class="mt-3 flex items-center justify-between gap-2 text-xs"><span class="font-semibold text-stone-500">{{ $spa->duration_minutes }} phút</span>@if($spa->prices->isNotEmpty())<span class="font-black text-teal-800">Từ {{ number_format($spa->prices->min('price'), 0, ',', '.') }}đ</span>@endif</div></div></article>
+                @empty
+                    <div class="sm:col-span-3 rounded-2xl border border-white/20 bg-white/10 p-6 text-sm text-teal-50">Các trải nghiệm Spa mới đang được chuẩn bị.</div>
+                @endforelse
             </div>
         </div>
 

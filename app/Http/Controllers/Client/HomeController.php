@@ -35,18 +35,33 @@ class HomeController extends Controller
             ->limit(8)
             ->get();
 
-        $spaServices = SpaService::query()
+        $availableSpaServices = SpaService::query()
             ->with(['prices' => fn ($query) => $query->orderBy('price')])
             ->where('is_active', true)
             ->latest()
-            ->limit(3)
+            ->limit(4)
             ->get();
+
+        $heroProduct = $products->first();
+        $heroSpaService = $availableSpaServices->firstWhere('slug', 'combo-spa-toan-dien-7-buoc')
+            ?? $availableSpaServices->first();
+        $spaServices = $availableSpaServices
+            ->reject(fn (SpaService $service) => $heroSpaService && $service->is($heroSpaService))
+            ->take(3)
+            ->values();
 
         $ratingSummary = Review::query()
             ->where('is_approved', true)
             ->selectRaw('COUNT(*) as review_count, AVG(rating) as average_rating')
             ->first();
 
-        return view('client.home', compact('categories', 'products', 'spaServices', 'ratingSummary'));
+        return view('client.home', compact(
+            'categories',
+            'products',
+            'spaServices',
+            'ratingSummary',
+            'heroProduct',
+            'heroSpaService',
+        ));
     }
 }

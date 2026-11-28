@@ -38,6 +38,34 @@ class Phase4IntegrityTest extends TestCase
         $this->assertStringNotContainsString('offset="100%"', $empty);
     }
 
+    public function test_pet_image_only_prioritizes_the_explicit_lcp_asset(): void
+    {
+        $path = 'products/banh-thuong-say-lanh-uc-ga-nguyen-chat.png';
+        $priority = Blade::render('<x-pet-image :path="$path" :priority="true" />', compact('path'));
+        $deferred = Blade::render('<x-pet-image :path="$path" />', compact('path'));
+
+        $this->assertStringContainsString('width="1254"', $priority);
+        $this->assertStringContainsString('height="1254"', $priority);
+        $this->assertStringContainsString('loading="eager"', $priority);
+        $this->assertStringContainsString('fetchpriority="high"', $priority);
+        $this->assertStringNotContainsString('decoding="async"', $priority);
+
+        $this->assertStringContainsString('width="1254"', $deferred);
+        $this->assertStringContainsString('height="1254"', $deferred);
+        $this->assertStringContainsString('loading="lazy"', $deferred);
+        $this->assertStringContainsString('decoding="async"', $deferred);
+        $this->assertStringNotContainsString('fetchpriority="high"', $deferred);
+    }
+
+    public function test_virtual_pet_defers_hidden_gifs_and_honors_reduced_motion(): void
+    {
+        $html = Blade::render('<x-virtual-pet />');
+
+        $this->assertStringContainsString("prefers-reduced-motion: reduce", $html);
+        $this->assertStringContainsString('state === petState && imageOk[petState]', $html);
+        $this->assertStringContainsString('if (this.reducedMotion)', $html);
+    }
+
     public function test_cart_and_header_share_the_sanitized_quantity(): void
     {
         [$category, $product, $variant] = $this->catalog(stock: 3);
