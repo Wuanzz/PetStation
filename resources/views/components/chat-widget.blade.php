@@ -1,5 +1,6 @@
 @php
     $chatHistory = app(\App\Services\Chat\ChatConversationStore::class)->history(request());
+    $chatEnabled = (bool) config('services.gemini.enabled') && trim((string) config('services.gemini.key')) !== '';
     $quickPrompts = [
         'Tìm thức ăn phù hợp cho bé',
         'Bảng giá Spa theo cân nặng',
@@ -17,6 +18,7 @@
         'spaUrl' => route('spa.index'),
         'csrfToken' => csrf_token(),
         'authenticated' => auth()->check(),
+        'enabled' => $chatEnabled,
         'maxLength' => \App\Services\Chat\ChatGuardrailService::MAX_INPUT_LENGTH,
     ];
 @endphp
@@ -67,7 +69,7 @@
                 <h2 id="petstation-chat-title" class="truncate text-base font-black">Trợ lý PetStation</h2>
                 <p class="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-teal-50">
                     <span class="h-2 w-2 rounded-full bg-amber-300" aria-hidden="true"></span>
-                    Sẵn sàng hỗ trợ khi dịch vụ hoạt động
+                    {{ $chatEnabled ? 'Sẵn sàng hỗ trợ khi dịch vụ hoạt động' : 'Đang tạm nghỉ — vẫn có thể điều hướng nhanh' }}
                 </p>
             </div>
             <button type="button" x-on:click="clearHistory()" :disabled="sending || clearing" class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-teal-50 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-50 sm:flex sm:w-auto sm:px-2 sm:text-xs sm:font-bold" aria-label="Xóa lịch sử trò chuyện">
@@ -79,7 +81,7 @@
 
         <div x-ref="messages" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" role="log" aria-live="polite" aria-relevant="additions text">
             <div class="rounded-2xl rounded-tl-md border border-amber-200 bg-amber-50 p-3.5 text-sm leading-6 text-slate-700 shadow-sm">
-                <p class="font-bold text-slate-900">Chào bạn! Mình có thể giúp gì cho bạn và bé hôm nay?</p>
+                <p class="font-bold text-slate-900">{{ $chatEnabled ? 'Chào bạn! Mình có thể giúp gì cho bạn và bé hôm nay?' : 'Trợ lý đang tạm nghỉ.' }}</p>
                 <p id="petstation-chat-privacy" class="mt-1.5 text-xs leading-5 text-slate-600">
                     Trợ lý dùng dữ liệu cửa hàng<span x-show="authenticated"> và thông tin đơn hàng, lịch Spa hoặc hồ sơ bé chính chủ khi bạn đăng nhập</span>. PetStation không chia sẻ dữ liệu của khách khác. Lịch sử chỉ lưu trong phiên hiện tại.
                 </p>
@@ -96,6 +98,7 @@
                 </article>
             </template>
 
+            @if($chatEnabled)
             <div x-show="messages.length === 0" class="space-y-2 pt-1" aria-label="Câu hỏi gợi ý">
                 <p class="text-xs font-bold uppercase tracking-wide text-stone-500">Bạn có thể hỏi nhanh</p>
                 <div class="flex flex-wrap gap-2">
@@ -104,6 +107,18 @@
                     @endforeach
                 </div>
             </div>
+            @else
+            <div class="rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm text-slate-700" role="status">
+                <p>Bạn vẫn có thể tiếp tục bằng các liên kết an toàn bên dưới:</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <a href="{{ route('shop.index') }}" class="rounded-full bg-white px-3 py-2 text-xs font-bold text-orange-800 ring-1 ring-orange-200">Xem sản phẩm</a>
+                    <a href="{{ route('spa.index') }}" class="rounded-full bg-white px-3 py-2 text-xs font-bold text-teal-800 ring-1 ring-teal-200">Dịch vụ Spa</a>
+                    @auth
+                        <a href="{{ route('my-orders.index') }}" class="rounded-full bg-white px-3 py-2 text-xs font-bold text-slate-800 ring-1 ring-slate-200">Đơn hàng của tôi</a>
+                    @endauth
+                </div>
+            </div>
+            @endif
 
             <div x-show="sending" class="mr-16 flex items-center gap-2 rounded-2xl rounded-bl-md border border-stone-200 bg-white px-3.5 py-3 text-sm text-slate-600 shadow-sm" aria-live="polite">
                 <span class="flex gap-1" aria-hidden="true"><i class="h-2 w-2 animate-bounce rounded-full bg-teal-600 [animation-delay:-.3s] motion-reduce:animate-none"></i><i class="h-2 w-2 animate-bounce rounded-full bg-teal-600 [animation-delay:-.15s] motion-reduce:animate-none"></i><i class="h-2 w-2 animate-bounce rounded-full bg-teal-600 motion-reduce:animate-none"></i></span>
@@ -121,6 +136,7 @@
             </div>
         </div>
 
+        @if($chatEnabled)
         <form class="shrink-0 border-t border-stone-200 bg-white p-3" x-on:submit.prevent="send()">
             <label for="petstation-chat-input" class="sr-only">Nhập câu hỏi cho Trợ lý PetStation</label>
             <div class="flex items-end gap-2 rounded-2xl border border-stone-300 bg-stone-50 p-2 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-100">
@@ -131,6 +147,7 @@
             </div>
             <p class="mt-1.5 px-1 text-[11px] text-stone-500">Enter để gửi · Shift+Enter để xuống dòng</p>
         </form>
+        @endif
     </section>
 </div>
 

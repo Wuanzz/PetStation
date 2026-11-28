@@ -10,6 +10,16 @@ class ChatWidgetTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.gemini.enabled' => true,
+            'services.gemini.key' => 'test-only-key',
+        ]);
+    }
+
     public function test_client_layout_renders_accessible_chat_widget_and_guest_prompts(): void
     {
         $response = $this->get(route('home'));
@@ -49,5 +59,18 @@ class ChatWidgetTest extends TestCase
             ->assertDontSee('<img src=x onerror=alert(1)>', false)
             ->assertSee('history', false)
             ->assertSee('x-text="message.text"', false);
+    }
+
+    public function test_disabled_feature_replaces_composer_with_safe_quick_links(): void
+    {
+        config(['services.gemini.enabled' => false]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Trợ lý đang tạm nghỉ.')
+            ->assertSee('Xem sản phẩm')
+            ->assertSee('Dịch vụ Spa')
+            ->assertDontSee('id="petstation-chat-input"', false)
+            ->assertDontSee('Tìm thức ăn phù hợp cho bé');
     }
 }

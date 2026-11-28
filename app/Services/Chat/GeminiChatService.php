@@ -18,9 +18,9 @@ class GeminiChatService
      * @param  list<array{role: string, text: string}>  $history
      * @return array{ok: bool, status: int, message: string}
      */
-    public function reply(string $message, array $context, array $history): array
+    public function reply(string $message, array $context, array $history, ?string $correlationId = null): array
     {
-        $requestId = (string) Str::uuid();
+        $requestId = $correlationId ?: (string) Str::uuid();
         $startedAt = hrtime(true);
         $model = (string) config('services.gemini.model');
         $url = rtrim((string) config('services.gemini.base_url'), '/')

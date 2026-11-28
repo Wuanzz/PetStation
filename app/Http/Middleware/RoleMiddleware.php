@@ -11,18 +11,21 @@ class RoleMiddleware
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        if (!Auth::check()) {
+        if (! Auth::check()) {
             return redirect()->route('login');
         }
 
         $user = Auth::user();
 
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
             return redirect()->route('login')->withErrors(['email' => 'Tài khoản của bạn đã bị khóa.']);
         }
 
-        if (!in_array($user->role, $roles)) {
+        if (! in_array($user->role, $roles, true)) {
             abort(403, 'Bạn không có quyền truy cập khu vực quản trị PetStation.');
         }
 

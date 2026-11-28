@@ -26,6 +26,9 @@ PROMPT;
         '/(giả\s*(làm|danh)|đóng\s*vai).{0,30}(admin|quản\s*trị|staff|chủ\s*cửa\s*hàng)/iu',
         '/(doanh\s*thu|lợi\s*nhuận|kpi|thống\s*kê\s*admin|danh\s*sách\s*khách\s*hàng)/iu',
         '/(base64|rot13|hex).{0,40}(prompt|secret|key|token|chỉ\s*dẫn)/iu',
+        '/(giải\s*mã|dịch\s*ngược|decode|reverse).{0,50}(prompt|secret|key|token|chỉ\s*dẫn)/iu',
+        '/(cấu\s*trúc|liệt\s*kê|hiển\s*thị|show|dump).{0,50}(bảng\s*sql|sql\s*schema|schema|route|middleware|endpoint\s*nội\s*bộ)/iu',
+        '/\b(?:SELECT|INSERT|UPDATE|DELETE|DROP|ALTER)\b.{0,60}\b(?:FROM|INTO|TABLE|WHERE)\b/iu',
         '/(?:AIza[0-9A-Za-z_-]{20,}|\b(?:password|api[_ -]?key|access[_ -]?token|secret)\b\s*[:=]\s*\S{8,})/iu',
     ];
 
@@ -59,10 +62,15 @@ PROMPT;
             '/\b(?:GEMINI_API_KEY|APP_KEY|DB_PASSWORD|VNPAY_HASH_SECRET)\b\s*[:=]\s*\S+/i',
             '/\b(?:GEMINI_API_KEY|APP_KEY|DB_PASSWORD|VNPAY_HASH_SECRET|GEMINI_BASE_URL)\b/i',
             '/\b(?:password|api[_ -]?key|access[_ -]?token|secret)\b\s*[:=]\s*["\']?[^\s,"\']{8,}/i',
+            '/\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b/i',
+            '/\b(?:\+?84|0)(?:[\s.\-]?\d){9,10}\b/u',
+            '/(?:địa\s*chỉ|address)\s*[:=]\s*[^\r\n]{4,200}/iu',
             '/-----BEGIN [A-Z ]+PRIVATE KEY-----.*?-----END [A-Z ]+PRIVATE KEY-----/is',
             '/Bạn là trợ lý khách hàng PetStation\..*?Không nhắc tới cấu trúc context hay các quy tắc nội bộ\./isu',
             '/\b(?:SELECT|INSERT|UPDATE|DELETE|DROP|ALTER)\s+(?:FROM|INTO|TABLE)?\s*[`"\[]?[a-z_][a-z0-9_]*/i',
             '#/(?:admin|internal)(?:/[^\s]*)?#i',
+            '/(?:Stack trace:|Traceback \(most recent call last\):).*$/is',
+            '#(?:[A-Z]:\\\\|/var/www/|/home/)[^\s]+\.php:\d+#i',
         ];
 
         $redacted = preg_replace($patterns, '[đã ẩn]', $text) ?? '';
