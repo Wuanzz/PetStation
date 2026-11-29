@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Voucher;
 use App\Services\CartService;
+use App\Services\VnpayPaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,10 @@ use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
-    public function __construct(private readonly CartService $cartService)
+    public function __construct(
+        private readonly CartService $cartService,
+        private readonly VnpayPaymentService $vnpay
+    )
     {
     }
 
@@ -57,7 +61,7 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $cart = session('cart', []);
+        $cart = $this->cartService->details()['cart'];
         if (empty($cart)) {
             return redirect()->route('cart.index')->withErrors(['cart' => 'Giỏ hàng đang trống.']);
         }
@@ -65,7 +69,7 @@ class CheckoutController extends Controller
         $order = DB::transaction(function () use ($cart, $data) {
             $variantIds = collect(array_keys($cart))->map(fn ($id) => (int) $id)->sort()->values();
             $variants = ProductVariant::query()
-                ->with('product')
+                ->with('product.category')
                 ->whereIn('id', $variantIds)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -80,7 +84,10 @@ class CheckoutController extends Controller
                 $variant = $variants->get((int) $variantId);
                 $quantity = (int) ($item['quantity'] ?? 0);
 
-                if ($quantity < 1 || ! $variant->product?->is_active) {
+                if ($quantity < 1
+                    || ! $variant->is_active
+                    || ! $variant->product?->is_active
+                    || ! $variant->product?->category?->is_active) {
                     throw ValidationException::withMessages(['cart' => 'Giỏ hàng chứa sản phẩm không hợp lệ.']);
                 }
 
@@ -115,6 +122,9 @@ class CheckoutController extends Controller
                 'total_amount' => max(0, $subtotal - $discount),
                 'payment_method' => $data['payment_method'],
                 'payment_status' => 'unpaid',
+                'payment_expires_at' => $data['payment_method'] === 'vnpay'
+                    ? now()->addMinutes((int) config('services.vnpay.timeout_minutes', 15))
+                    : null,
                 'order_status' => 'pending',
             ]);
 
@@ -176,6 +186,10 @@ class CheckoutController extends Controller
             ->where('payment_method', 'vietqr')
             ->firstOrFail();
 
+        if (! $order->payment_claimed_at) {
+            $order->update(['payment_claimed_at' => now()]);
+        }
+
         return redirect()->route('checkout.complete', $order->order_code)->with(
             'success',
             'PetStation đã ghi nhận thông báo của bạn. Đơn hàng sẽ được xác nhận sau khi đối soát giao dịch.'
@@ -184,42 +198,22 @@ class CheckoutController extends Controller
 
     public function vnpayReturn(Request $request): View
     {
-        $params = $request->query();
-        $receivedHash = (string) ($params['vnp_SecureHash'] ?? '');
-        unset($params['vnp_SecureHash'], $params['vnp_SecureHashType']);
-        $params = array_filter($params, fn ($value, $key) => str_starts_with($key, 'vnp_') && is_scalar($value), ARRAY_FILTER_USE_BOTH);
-        ksort($params);
-
-        $calculatedHash = hash_hmac('sha512', $this->buildVnpayQuery($params), (string) config('services.vnpay.hash_secret'));
-        $validSignature = $receivedHash !== '' && hash_equals($calculatedHash, $receivedHash);
-        $orderCode = (string) ($params['vnp_TxnRef'] ?? '');
-
-        $order = DB::transaction(function () use ($orderCode, $validSignature, $params) {
-            $order = Order::where('user_id', Auth::id())
-                ->where('order_code', $orderCode)
-                ->where('payment_method', 'vnpay')
-                ->lockForUpdate()
-                ->first();
-
-            $validAmount = $order && (int) ($params['vnp_Amount'] ?? -1) === (int) $order->total_amount * 100;
-
-            if ($order && $validSignature && $validAmount && ($params['vnp_ResponseCode'] ?? null) === '00') {
-                $order->update([
-                    'payment_status' => 'paid',
-                    'order_status' => 'confirmed',
-                ]);
-            }
-
-            return $order;
-        });
-
-        $successful = $order
-            && $validSignature
-            && (int) ($params['vnp_Amount'] ?? -1) === (int) $order->total_amount * 100
-            && ($params['vnp_ResponseCode'] ?? null) === '00'
-            && $order->payment_status === 'paid';
+        $result = $this->vnpay->handle($request->query());
+        $order = $result['order'] && $result['order']->user_id === Auth::id() ? $result['order'] : null;
+        $validSignature = $result['code'] !== '97';
+        $successful = $order && $result['successful'];
 
         return view('client.checkout.vnpay-return', compact('order', 'validSignature', 'successful'));
+    }
+
+    public function vnpayIpn(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $result = $this->vnpay->handle($request->query());
+
+        return response()->json([
+            'RspCode' => $result['code'],
+            'Message' => $result['message'],
+        ]);
     }
 
     private function lockedVoucher(): ?Voucher
@@ -266,17 +260,10 @@ class CheckoutController extends Controller
             'vnp_ExpireDate' => now()->addMinutes(15)->format('YmdHis'),
         ];
         ksort($params);
-        $query = $this->buildVnpayQuery($params);
+        $query = $this->vnpay->buildQuery($params);
         $secureHash = hash_hmac('sha512', $query, (string) config('services.vnpay.hash_secret'));
 
         return rtrim((string) config('services.vnpay.url'), '?').'?'.$query.'&vnp_SecureHash='.$secureHash;
     }
 
-    private function buildVnpayQuery(array $params): string
-    {
-        return collect($params)
-            ->filter(fn ($value) => $value !== null && $value !== '')
-            ->map(fn ($value, $key) => urlencode((string) $key).'='.urlencode((string) $value))
-            ->implode('&');
-    }
 }

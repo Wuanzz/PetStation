@@ -16,7 +16,11 @@ class Appointment extends Model
         'time_slot',
         'total_price',
         'deposit_amount',
+        'payment_method',
         'payment_status',
+        'payment_claimed_at',
+        'refund_status',
+        'refund_note',
         'status',
     ];
 
@@ -26,6 +30,7 @@ class Appointment extends Model
             'appointment_date' => 'date',
             'total_price' => 'decimal:0',
             'deposit_amount' => 'decimal:0',
+            'payment_claimed_at' => 'datetime',
         ];
     }
 
@@ -51,5 +56,10 @@ class Appointment extends Model
     public function staff()
     {
         return $this->belongsTo(User::class, 'staff_id');
+    }
+
+    public function paymentEvents()
+    {
+        return $this->hasMany(AppointmentPaymentEvent::class);
     }
 }

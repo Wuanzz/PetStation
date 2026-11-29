@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        RateLimiter::for('chat', function (Request $request): array {
+            $identity = $request->user()
+                ? 'user:'.$request->user()->getAuthIdentifier()
+                : 'session:'.$request->session()->getId();
+            $key = hash('sha256', $identity.'|'.$request->ip());
+
+            return [
+                Limit::perMinute(12)->by($key),
+                Limit::perDay(120)->by($key),
+            ];
+        });
     }
 }

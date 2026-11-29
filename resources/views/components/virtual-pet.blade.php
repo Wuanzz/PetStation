@@ -80,6 +80,7 @@
      x-on:keydown.window="markActivity()"
      x-on:touchstart.window="markActivity()"
      x-on:resize.window.debounce.150ms="keepInViewport()"
+     x-on:petstation-chat-state.window="handleChatState($event.detail.open)"
      :style="`left: ${posX}px`"
      class="pointer-events-none fixed bottom-24 z-20 w-32 select-none sm:bottom-6 sm:w-36">
     <button x-cloak x-show="minimized" x-transition type="button" x-on:click="restore()" class="pointer-events-auto ml-auto flex items-center gap-1.5 rounded-full border border-orange-200 bg-white/95 px-3 py-2 text-xs font-black text-orange-700 shadow-lg backdrop-blur" :aria-label="`Hiện lại ${name}`">
@@ -87,7 +88,7 @@
     </button>
 
     <div x-show="!minimized" x-transition.opacity.duration.200ms class="relative">
-    <div x-show="bubble" x-transition :style="bubblePositionStyle()" class="pointer-events-auto absolute bottom-full mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border-2 border-orange-300 bg-white p-3 text-xs text-gray-800 shadow-xl">
+    <div x-show="bubble" x-transition :style="bubblePositionStyle()" class="pointer-events-auto absolute bottom-full mb-2 hidden w-64 max-w-[calc(100vw-2rem)] rounded-2xl border-2 border-orange-300 bg-white p-3 text-xs text-gray-800 shadow-xl lg:block">
         <button type="button" x-on:click="bubble = false" class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px]">✕</button>
         <p x-text="message" class="pr-1 leading-relaxed"></p>
         <div class="mt-2 flex flex-wrap gap-1.5 border-t border-orange-100 pt-2">
@@ -105,7 +106,7 @@
         <div :class="direction < 0 ? '-scale-x-100' : ''" class="relative mx-auto h-20 w-28 transition-transform sm:h-24 sm:w-32">
             <template x-for="petState in states" :key="petState">
                 <div x-show="state === petState" class="absolute inset-0">
-                    <img x-show="imageOk[petState]" :src="`${baseUrl}/${type}/${petState}.gif`"
+                    <img x-show="imageOk[petState]" :src="state === petState && imageOk[petState] ? `${baseUrl}/${type}/${petState}.gif` : null"
                          x-on:load="imageOk[petState] = true" x-on:error="imageOk[petState] = false"
                          :alt="`${name} - ${petState}`" class="h-full w-full object-contain drop-shadow-md">
                     <div x-show="!imageOk[petState]" class="flex h-full w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50/95 shadow-md">
@@ -127,11 +128,14 @@
             ...options,
             states: ['walking', 'idle', 'happy', 'sleeping'],
             stateLabels: { walking: 'đi dạo', idle: 'nghỉ', happy: 'vui vẻ', sleeping: 'ngủ' },
-            imageOk: { walking: true, idle: true, happy: true, sleeping: true },
-            state: 'walking',
+            reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            imageOk: Object.fromEntries(['walking', 'idle', 'happy', 'sleeping'].map((petState) => [petState, !window.matchMedia('(prefers-reduced-motion: reduce)').matches])),
+            state: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'idle' : 'walking',
             posX: 24,
             direction: 1,
-            bubble: true,
+            // Keep the mobile viewport and its primary CTAs unobstructed on first paint.
+            // The pet remains tappable and can open its bubble on demand.
+            bubble: window.innerWidth >= 1024,
             minimized: false,
             message: options.messages[0],
             messageIndex: 0,
@@ -140,9 +144,14 @@
             stateTimer: null,
             sleepTimer: null,
             manualSleep: false,
+            minimizedByChat: false,
 
             init() {
                 this.keepInViewport();
+                if (this.reducedMotion) {
+                    this.bubble = false;
+                    return;
+                }
                 this.movementTimer = setInterval(() => {
                     if (this.state !== 'walking') return;
                     const maxX = this.maxPosition();
@@ -181,6 +190,19 @@
                 this.bubble = false;
                 this.manualSleep = true;
                 this.state = 'sleeping';
+            },
+
+            handleChatState(isOpen) {
+                if (isOpen) {
+                    this.minimizedByChat = !this.minimized;
+                    this.posX = 16;
+                    this.minimize();
+                    return;
+                }
+                if (this.minimizedByChat) {
+                    this.minimizedByChat = false;
+                    this.restore();
+                }
             },
 
             restore() {
@@ -245,7 +267,7 @@
             },
 
             nextMessage() {
-                if (this.minimized || this.state === 'sleeping' || !this.messages.length) return;
+                if (window.innerWidth < 1024 || this.minimized || this.state === 'sleeping' || !this.messages.length) return;
                 this.messageIndex = (this.messageIndex + 1) % this.messages.length;
                 this.message = this.messages[this.messageIndex];
                 this.bubble = true;

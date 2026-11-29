@@ -36,8 +36,11 @@ class CartController extends Controller
             'quantity.max' => 'Số lượng không hợp lệ.',
         ]);
 
-        $variant = ProductVariant::with('product')->findOrFail($data['product_variant_id']);
-        abort_unless($variant->product?->is_active, 404);
+        $variant = ProductVariant::with('product.category')->findOrFail($data['product_variant_id']);
+        abort_unless(
+            $variant->is_active && $variant->product?->is_active && $variant->product?->category?->is_active,
+            404
+        );
 
         $cart = session('cart', []);
         $currentQuantity = (int) ($cart[$variant->id]['quantity'] ?? 0);
@@ -74,8 +77,8 @@ class CartController extends Controller
             return back()->withErrors(['cart' => 'Sản phẩm không còn trong giỏ hàng.']);
         }
 
-        $variant = ProductVariant::find($variantId);
-        if (! $variant) {
+        $variant = ProductVariant::with('product.category')->find($variantId);
+        if (! $variant || ! $variant->is_active || ! $variant->product?->is_active || ! $variant->product?->category?->is_active) {
             unset($cart[$variantId]);
             session(['cart' => $cart]);
 

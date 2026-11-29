@@ -3,11 +3,51 @@
 @section('meta_description', 'Đặt lịch Spa PetStation theo cân nặng, kiểm tra khung giờ trống theo thời gian thực và nhận gợi ý chăm sóc phù hợp cho bé.')
 @section('canonical_url', route('spa.index'))
 @section('content')
-<section class="relative isolate overflow-hidden bg-slate-950 text-white">
-    <div class="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(20,184,166,.34),transparent_32%),radial-gradient(circle_at_10%_95%,rgba(249,115,22,.28),transparent_34%)]"></div>
-    <div class="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 lg:grid-cols-[1.1fr_.9fr] lg:py-20">
-        <div><span class="inline-flex items-center gap-2 rounded-full border border-teal-300/30 bg-teal-400/10 px-4 py-2 text-xs font-black uppercase tracking-[.18em] text-teal-200">✦ Spa & tạo kiểu chuyên nghiệp</span><h1 class="mt-6 max-w-3xl text-4xl font-black leading-tight sm:text-5xl lg:text-6xl">Một buổi Spa nhẹ nhàng, <span class="text-orange-400">một ngày bé thật vui.</span></h1><p class="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">Không gian sạch thoáng, chuyên viên tận tâm và lịch hẹn được điều phối theo sức chứa thực tế. Giá luôn tính đúng theo cân nặng của từng bé.</p><div class="mt-8 flex flex-wrap gap-3"><a href="#booking" class="rounded-xl bg-orange-500 px-5 py-3 font-black text-white shadow-lg shadow-orange-950/30 transition hover:-translate-y-0.5 hover:bg-orange-600">Đặt lịch cho bé</a><a href="#spa-services" class="rounded-xl border border-white/20 bg-white/10 px-5 py-3 font-bold text-white transition hover:bg-white/15">Xem bảng dịch vụ</a></div><div class="mt-9 grid max-w-xl grid-cols-3 gap-3 text-center"><div class="rounded-2xl border border-white/10 bg-white/5 p-3"><strong class="block text-xl text-teal-300">7 bước</strong><span class="text-xs text-slate-400">quy trình chuẩn</span></div><div class="rounded-2xl border border-white/10 bg-white/5 p-3"><strong class="block text-xl text-orange-300">30%</strong><span class="text-xs text-slate-400">cọc VietQR</span></div><div class="rounded-2xl border border-white/10 bg-white/5 p-3"><strong class="block text-xl text-amber-300">24/7</strong><span class="text-xs text-slate-400">đặt lịch trực tuyến</span></div></div></div>
-        <div class="relative mx-auto w-full max-w-lg"><div class="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-teal-400/25 to-orange-400/20 blur-2xl"></div><div class="relative grid grid-cols-2 gap-4 rounded-[2rem] border border-white/15 bg-white/10 p-5 shadow-2xl backdrop-blur"><div class="col-span-2 rounded-2xl bg-gradient-to-br from-teal-100 to-orange-50 p-6 text-slate-800"><div class="text-6xl">🛁🐾</div><p class="mt-5 text-xs font-black uppercase tracking-[.2em] text-teal-700">Chăm sóc toàn diện PetStation</p><p class="mt-1 text-xl font-black">Sạch thơm · Thư giãn · An toàn</p></div><div class="rounded-2xl bg-white p-4 text-slate-800"><span class="text-2xl">🫧</span><p class="mt-2 text-sm font-black">Sản phẩm dịu nhẹ</p></div><div class="rounded-2xl bg-orange-500 p-4 text-white"><span class="text-2xl">✂️</span><p class="mt-2 text-sm font-black">Tạo kiểu theo bé</p></div></div></div>
+<section class="relative z-30 isolate overflow-hidden bg-gradient-to-br from-teal-950 via-slate-900 to-slate-950 text-white">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_12%_14%,rgba(20,184,166,.28),transparent_32%),radial-gradient(circle_at_88%_88%,rgba(249,115,22,.18),transparent_30%)]"></div>
+    <div class="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+        <div class="grid items-center gap-10 lg:grid-cols-[.95fr_1.05fr]">
+            <div>
+                <span class="inline-flex items-center gap-2 rounded-full border border-teal-300/30 bg-teal-400/10 px-4 py-2 text-xs font-black uppercase tracking-[.18em] text-teal-100">✦ Spa & tạo kiểu chuyên nghiệp</span>
+                <h1 class="mt-6 max-w-3xl text-4xl font-black leading-tight sm:text-5xl lg:text-6xl">Một buổi Spa nhẹ nhàng, <span class="text-orange-400">một ngày bé thật vui.</span></h1>
+                <p class="mt-5 max-w-2xl text-base leading-7 text-slate-200 sm:text-lg">Từ lần chào đón đầu tiên đến khi bé sạch thơm rạng rỡ, mỗi bước đều được điều chỉnh theo hồ sơ, cân nặng và cảm xúc của bé.</p>
+                <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+                    <a href="#booking" class="inline-flex justify-center rounded-xl bg-orange-500 px-5 py-3 font-black text-white shadow-lg shadow-orange-950/30 transition hover:-translate-y-0.5 hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-300 focus:ring-offset-2 focus:ring-offset-slate-950">Đặt lịch cho bé</a>
+                    <a href="#spa-services" class="inline-flex justify-center rounded-xl border border-white/30 bg-white/10 px-5 py-3 font-bold text-white transition hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-teal-200 focus:ring-offset-2 focus:ring-offset-slate-950">Xem bảng dịch vụ</a>
+                </div>
+            </div>
+            <div class="relative mx-auto w-full max-w-xl">
+                <div class="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-br from-teal-400/25 to-orange-400/20 blur-2xl"></div>
+                <div class="relative overflow-hidden rounded-[2rem] border border-white/20 bg-slate-900 shadow-2xl">
+                    <x-pet-image :path="$heroService?->image" :alt="$heroService?->name ?? 'Không gian chăm sóc Spa PetStation'" type="spa" fit="cover" :priority="true" class="aspect-square min-h-0 w-full" />
+                    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-teal-950/35 to-transparent"></div>
+                    <div class="absolute inset-x-0 bottom-0 p-5 sm:p-7">
+                        <p class="text-xs font-black uppercase tracking-[.18em] text-teal-200">Trải nghiệm được chọn</p>
+                        <p class="mt-2 text-xl font-black text-white sm:text-2xl">{{ $heroService?->name ?? 'Chăm sóc dịu nhẹ theo nhu cầu của bé' }}</p>
+                        @if($heroService)<p class="mt-2 text-sm font-semibold text-slate-200">{{ $heroService->duration_minutes }} phút · bảng giá theo cân nặng ở bên dưới</p>@endif
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-10 rounded-3xl border border-white/15 bg-white/10 p-4 shadow-xl backdrop-blur sm:p-5">
+            <p class="sr-only">Hành trình trải nghiệm Spa gồm ba bước</p>
+            <ol class="grid gap-3 sm:grid-cols-3">
+                @foreach([['01', 'Đón bé & Thăm khám', 'Lắng nghe thói quen và kiểm tra tình trạng ban đầu.'], ['02', 'Chăm sóc chuyên sâu', 'Điều chỉnh thao tác theo da lông và cảm xúc của bé.'], ['03', 'Thơm sạch rạng rỡ', 'Hoàn thiện nhẹ nhàng trước khi bé trở về nhà.']] as [$number, $title, $description])
+                    <li class="relative flex min-h-28 items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/35 p-4 {{ $loop->last ? 'pr-20 sm:pr-16 lg:pr-20' : '' }}">
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ $loop->first ? 'bg-orange-500' : 'bg-teal-600' }} text-xs font-black text-white">{{ $number }}</span>
+                        <span><strong class="block text-sm font-black text-white">{{ $title }}</strong><span class="mt-1 block text-xs leading-5 text-slate-300">{{ $description }}</span></span>
+                        @if(!$loop->last)<span class="absolute -right-2 top-1/2 z-10 hidden -translate-y-1/2 text-xl text-teal-200 sm:block" aria-hidden="true">→</span>@endif
+                        @if($loop->last)
+                            <span class="absolute bottom-2 right-2" x-data="{ motionAllowed: false }" x-init="motionAllowed = window.matchMedia('(prefers-reduced-motion: no-preference)').matches">
+                                <span x-show="!motionAllowed" class="grid h-12 w-12 place-items-center rounded-full bg-amber-100 text-xl shadow-lg" aria-hidden="true">🐾</span>
+                                <img x-cloak x-show="motionAllowed" :src="motionAllowed ? '{{ asset('images/pets/cho_co_vang/happy.gif') }}' : null" alt="" width="128" height="128" class="care-scene-float h-16 w-16 drop-shadow-xl" aria-hidden="true">
+                            </span>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
+        </div>
     </div>
 </section>
 <div class="mx-auto max-w-7xl space-y-14 px-4 py-12">

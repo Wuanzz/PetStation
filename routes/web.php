@@ -14,6 +14,7 @@ use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\HomeController;
 use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\Client\CartController;
+use App\Http\Controllers\Client\ChatController;
 use App\Http\Controllers\Client\CheckoutController;
 use App\Http\Controllers\Client\OrderController;
 use App\Http\Controllers\Client\SpaBookingController;
@@ -27,6 +28,13 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('shop.show');
 Route::get('/spa', [SpaBookingController::class, 'index'])->name('spa.index');
+Route::middleware('throttle:chat')->group(function () {
+    Route::post('/chat/messages', [ChatController::class, 'store'])->name('chat.messages.store');
+    Route::delete('/chat/history', [ChatController::class, 'destroy'])->name('chat.history.destroy');
+});
+Route::get('/payments/vnpay/ipn', [CheckoutController::class, 'vnpayIpn'])
+    ->middleware('throttle:120,1')
+    ->name('payments.vnpay.ipn');
 
 Route::prefix('cart')->name('cart.')->group(function () {
     Route::get('/', [CartController::class, 'index'])->name('index');
@@ -58,6 +66,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:a
     Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
     Route::patch('/appointments/{appointment}/assign', [AppointmentManagementController::class, 'assign'])->name('appointments.assign');
     Route::patch('/appointments/{appointment}/status', [AppointmentManagementController::class, 'updateStatus'])->name('appointments.status');
+    Route::patch('/appointments/{appointment}/reconcile-deposit', [AppointmentManagementController::class, 'reconcileDeposit'])->name('appointments.reconcile-deposit');
 
     Route::middleware('role:admin')->group(function () {
         Route::resource('categories', CategoryController::class)->except('show');
@@ -99,6 +108,7 @@ Route::middleware(['auth', 'is_active'])->group(function () {
     Route::get('/spa/check-availability', [SpaBookingController::class, 'availability'])->name('spa.availability');
     Route::post('/spa/book', [SpaBookingController::class, 'store'])->name('spa.store');
     Route::get('/spa/confirmation/{bookingCode}', [SpaBookingController::class, 'confirmation'])->name('spa.confirmation');
+    Route::post('/spa/confirmation/{bookingCode}/confirm-vietqr', [SpaBookingController::class, 'confirmVietQr'])->name('spa.vietqr.confirm');
     Route::get('/my-appointments', [SpaBookingController::class, 'appointments'])->name('my-appointments.index');
     Route::patch('/my-appointments/{bookingCode}/cancel', [SpaBookingController::class, 'cancel'])->name('my-appointments.cancel');
     Route::get('/my-orders', [OrderController::class, 'index'])->name('my-orders.index');

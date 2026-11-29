@@ -10,7 +10,8 @@ class CartService
 {
     public function details(): array
     {
-        $cart = collect(session('cart', []))
+        $originalCart = session('cart', []);
+        $cart = collect($originalCart)
             ->mapWithKeys(fn ($item, $variantId) => [
                 (int) $variantId => max(0, (int) ($item['quantity'] ?? 0)),
             ])
@@ -25,9 +26,15 @@ class CartService
         $items = $cart->map(function (int $quantity, int $variantId) use ($variants) {
             $variant = $variants->get($variantId);
 
-            if (! $variant || ! $variant->product || ! $variant->product->is_active) {
+            if (! $variant
+                || ! $variant->is_active
+                || ! $variant->product?->is_active
+                || ! $variant->product?->category?->is_active
+                || $variant->stock_quantity < 1) {
                 return null;
             }
+
+            $quantity = min($quantity, $variant->stock_quantity);
 
             $unitPrice = (int) ($variant->sale_price ?? $variant->price);
 
@@ -38,6 +45,18 @@ class CartService
                 'line_total' => $unitPrice * $quantity,
             ];
         })->filter()->values();
+
+        $validCart = $items->mapWithKeys(fn ($item) => [
+            $item->variant->id => ['quantity' => $item->quantity],
+        ])->all();
+        $wasSanitized = $this->normalizedCart($originalCart) !== $validCart;
+
+        if ($wasSanitized) {
+            session(['cart' => $validCart]);
+            if (! session()->has('warning')) {
+                session()->flash('warning', 'Giỏ hàng đã được cập nhật vì một số sản phẩm không còn bán, hết hàng hoặc có số lượng không hợp lệ.');
+            }
+        }
 
         $subtotal = (int) $items->sum('line_total');
         $voucher = $this->appliedVoucher();
@@ -57,7 +76,20 @@ class CartService
             'discount' => $discount,
             'total' => max(0, $subtotal - $discount),
             'voucherError' => $voucherError,
+            'cart' => $validCart,
+            'count' => (int) $items->sum('quantity'),
+            'wasSanitized' => $wasSanitized,
         ];
+    }
+
+    private function normalizedCart(array $cart): array
+    {
+        return collect($cart)
+            ->mapWithKeys(fn ($item, $variantId) => [
+                (int) $variantId => ['quantity' => max(0, (int) ($item['quantity'] ?? 0))],
+            ])
+            ->filter(fn ($item) => $item['quantity'] > 0)
+            ->all();
     }
 
     public function appliedVoucher(): ?Voucher

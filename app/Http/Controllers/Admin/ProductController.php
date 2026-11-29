@@ -89,9 +89,10 @@ class ProductController extends Controller
             ? $request->file('thumbnail')->store('products', 'public')
             : null;
         $oldThumbnail = $product->thumbnail;
+        $archivedVariantCount = 0;
 
         try {
-            DB::transaction(function () use ($data, $request, $product, $newThumbnail) {
+            DB::transaction(function () use ($data, $request, $product, $newThumbnail, &$archivedVariantCount) {
                 $product->update($this->productPayload($data, $request, $product, $newThumbnail));
 
                 $keptIds = [];
@@ -106,7 +107,15 @@ class ProductController extends Controller
                     }
                 }
 
-                $product->variants()->whereNotIn('id', $keptIds)->delete();
+                $removedVariants = $product->variants()->whereNotIn('id', $keptIds)->get();
+                foreach ($removedVariants as $removedVariant) {
+                    if ($removedVariant->orderItems()->exists()) {
+                        $removedVariant->update(['is_active' => false]);
+                        $archivedVariantCount++;
+                    } else {
+                        $removedVariant->delete();
+                    }
+                }
             });
         } catch (\Throwable $exception) {
             if ($newThumbnail) {
@@ -119,11 +128,27 @@ class ProductController extends Controller
             Storage::disk('public')->delete($oldThumbnail);
         }
 
-        return redirect()->route('admin.products.index')->with('success', 'Đã cập nhật sản phẩm và đồng bộ biến thể.');
+        $message = $archivedVariantCount > 0
+            ? "Đã cập nhật sản phẩm. Có {$archivedVariantCount} biến thể từng phát sinh đơn hàng nên đã được chuyển sang “Ngừng kinh doanh” thay vì xóa."
+            : 'Đã cập nhật sản phẩm và đồng bộ biến thể.';
+
+        return redirect()->route('admin.products.index')->with($archivedVariantCount > 0 ? 'warning' : 'success', $message);
     }
 
     public function destroy(Product $product)
     {
+        if ($product->variants()->whereHas('orderItems')->exists()) {
+            DB::transaction(function () use ($product): void {
+                $product->update(['is_active' => false]);
+                $product->variants()->update(['is_active' => false]);
+            });
+
+            return redirect()->route('admin.products.index')->with(
+                'warning',
+                'Sản phẩm đã phát sinh đơn hàng nên không thể xóa. PetStation đã chuyển sản phẩm và toàn bộ biến thể sang “Ngừng kinh doanh” để bảo toàn lịch sử đơn hàng.'
+            );
+        }
+
         $thumbnail = $product->thumbnail;
 
         DB::transaction(fn () => $product->delete());
@@ -137,6 +162,18 @@ class ProductController extends Controller
 
     private function validatedData(Request $request, ?Product $product = null): array
     {
+        $request->merge([
+            'variants' => collect($request->input('variants', []))
+                ->map(function ($variant) {
+                    if (is_array($variant)) {
+                        $variant['sku'] = Str::upper(trim((string) ($variant['sku'] ?? '')));
+                    }
+
+                    return $variant;
+                })
+                ->all(),
+        ]);
+
         $data = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'name' => ['required', 'string', 'max:200'],
@@ -220,8 +257,9 @@ class ProductController extends Controller
             'variant_name' => $variant['variant_name'],
             'sku' => Str::upper(trim($variant['sku'])),
             'price' => $variant['price'],
-            'sale_price' => $variant['sale_price'] !== null && $variant['sale_price'] !== '' ? $variant['sale_price'] : null,
+            'sale_price' => isset($variant['sale_price']) && $variant['sale_price'] !== '' ? $variant['sale_price'] : null,
             'stock_quantity' => $variant['stock_quantity'],
+            'is_active' => true,
         ];
     }
 

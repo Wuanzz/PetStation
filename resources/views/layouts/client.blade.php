@@ -12,7 +12,7 @@
     @stack('head')
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 font-sans text-slate-800 antialiased">
-    @php $cartCount = collect(session('cart', []))->sum(fn ($item) => max(0, (int) ($item['quantity'] ?? 0))); @endphp
+    @php $cartCount = app(\App\Services\CartService::class)->details()['count']; @endphp
 
     <div class="bg-slate-900 px-4 py-2 text-center text-xs font-semibold tracking-wide text-white sm:text-sm">
         <span class="text-orange-300">Miễn phí vận chuyển</span> cho đơn từ 399.000đ
@@ -94,6 +94,7 @@
 
     @php $activePet = Auth::check() ? Auth::user()->activePet : null; @endphp
     <x-virtual-pet :pet="$activePet" />
+    <x-chat-widget />
 
     <footer class="mt-20 bg-slate-900 pb-40 pt-14 text-sm text-slate-300 lg:pb-12">
         <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">

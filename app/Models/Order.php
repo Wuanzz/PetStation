@@ -19,6 +19,9 @@ class Order extends Model
         'total_amount',
         'payment_method',
         'payment_status',
+        'payment_claimed_at',
+        'payment_expires_at',
+        'payment_transaction_ref',
         'order_status',
     ];
 
@@ -28,6 +31,8 @@ class Order extends Model
             'subtotal' => 'decimal:0',
             'discount_amount' => 'decimal:0',
             'total_amount' => 'decimal:0',
+            'payment_claimed_at' => 'datetime',
+            'payment_expires_at' => 'datetime',
         ];
     }
 
