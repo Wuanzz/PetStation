@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SpaService;
+use App\Support\Media;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -30,6 +30,7 @@ class SpaServiceController extends Controller
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
+
         return view('admin.spa-services.index', compact('services', 'filters'));
     }
 
@@ -41,7 +42,7 @@ class SpaServiceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validatedData($request);
-        $image = $request->hasFile('image') ? $request->file('image')->store('spa-services', 'public') : null;
+        $image = $request->hasFile('image') ? $request->file('image')->store('spa-services', Media::diskName()) : null;
         try {
             DB::transaction(function () use ($data, $request, $image) {
                 $service = SpaService::create($this->payload($data, $request, null, $image));
@@ -50,7 +51,9 @@ class SpaServiceController extends Controller
                 }
             });
         } catch (\Throwable $exception) {
-            if ($image) Storage::disk('public')->delete($image);
+            if ($image) {
+                Media::delete($image);
+            }
             throw $exception;
         }
 
@@ -60,13 +63,14 @@ class SpaServiceController extends Controller
     public function edit(SpaService $spaService): View
     {
         $spaService->load(['prices' => fn ($query) => $query->orderBy('min_weight_kg')]);
+
         return view('admin.spa-services.edit', compact('spaService'));
     }
 
     public function update(Request $request, SpaService $spaService): RedirectResponse
     {
         $data = $this->validatedData($request);
-        $newImage = $request->hasFile('image') ? $request->file('image')->store('spa-services', 'public') : null;
+        $newImage = $request->hasFile('image') ? $request->file('image')->store('spa-services', Media::diskName()) : null;
         $oldImage = $spaService->image;
         try {
             DB::transaction(function () use ($data, $request, $spaService, $newImage) {
@@ -77,10 +81,14 @@ class SpaServiceController extends Controller
                 }
             });
         } catch (\Throwable $exception) {
-            if ($newImage) Storage::disk('public')->delete($newImage);
+            if ($newImage) {
+                Media::delete($newImage);
+            }
             throw $exception;
         }
-        if ($newImage && $oldImage && $oldImage !== $newImage) Storage::disk('public')->delete($oldImage);
+        if ($newImage && $oldImage && $oldImage !== $newImage) {
+            Media::delete($oldImage);
+        }
 
         return redirect()->route('admin.spa-services.index')->with('success', 'Đã cập nhật gói Spa và đồng bộ bảng giá.');
     }
@@ -92,7 +100,9 @@ class SpaServiceController extends Controller
         }
         $image = $spaService->image;
         DB::transaction(fn () => $spaService->delete());
-        if ($image) Storage::disk('public')->delete($image);
+        if ($image) {
+            Media::delete($image);
+        }
 
         return back()->with('success', 'Đã xóa gói Spa.');
     }
@@ -144,7 +154,10 @@ class SpaServiceController extends Controller
             'related_care_tag' => $data['related_care_tag'] ?? null,
             'is_active' => $request->boolean('is_active'),
         ];
-        if ($image) $payload['image'] = $image;
+        if ($image) {
+            $payload['image'] = $image;
+        }
+
         return $payload;
     }
 
@@ -156,6 +169,7 @@ class SpaServiceController extends Controller
         while (SpaService::where('slug', $slug)->when($service, fn ($query) => $query->whereKeyNot($service->id))->exists()) {
             $slug = $base.'-'.$counter++;
         }
+
         return $slug;
     }
 }

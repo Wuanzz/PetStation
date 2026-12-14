@@ -11,28 +11,8 @@
     $type = in_array($type, ['product', 'category', 'spa'], true) ? $type : 'product';
     $fit = in_array($fit, ['contain', 'cover'], true) ? $fit : 'contain';
     $isPriority = filter_var($priority, FILTER_VALIDATE_BOOLEAN);
-    $normalizedPath = is_string($path) ? trim(str_replace('\\', '/', $path)) : null;
-
-    if (filled($normalizedPath)) {
-        // Accept database values in all forms used by imports/admin screens:
-        // products/a.png, /storage/products/a.png, storage/app/public/products/a.png,
-        // and an absolute URL whose path starts with /storage/.
-        if (filter_var($normalizedPath, FILTER_VALIDATE_URL)) {
-            $normalizedPath = parse_url($normalizedPath, PHP_URL_PATH);
-        }
-
-        $normalizedPath = ltrim((string) $normalizedPath, '/');
-        $normalizedPath = preg_replace('#^(?:public/)?storage/app/public/#i', '', $normalizedPath);
-        $normalizedPath = preg_replace('#^(?:public/)?storage/#i', '', $normalizedPath);
-    }
-
-    $extension = strtolower((string) pathinfo((string) $normalizedPath, PATHINFO_EXTENSION));
-    $exists = filled($normalizedPath)
-        && in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)
-        && \Illuminate\Support\Facades\Storage::disk('public')->exists($normalizedPath);
-    $imageUrl = $exists
-        ? \Illuminate\Support\Facades\Storage::disk('public')->url($normalizedPath)
-        : null;
+    $imageUrl = is_string($path) ? \App\Support\Media::url($path) : null;
+    $exists = filled($imageUrl);
     $imageClasses = $fit === 'contain'
         ? 'absolute left-1/2 top-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 object-contain object-center p-1.5 sm:p-2'
         : 'absolute left-1/2 top-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 object-cover object-center';

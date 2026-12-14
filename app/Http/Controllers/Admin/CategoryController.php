@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Support\Media;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -52,7 +52,7 @@ class CategoryController extends Controller
         $data['is_active'] = $request->boolean('is_active');
 
         if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('categories', 'public');
+            $data['image'] = $request->file('image')->store('categories', Media::diskName());
         }
 
         Category::create($data);
@@ -76,13 +76,13 @@ class CategoryController extends Controller
         $oldImage = $category->image;
 
         if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('categories', 'public');
+            $data['image'] = $request->file('image')->store('categories', Media::diskName());
         }
 
         $category->update($data);
 
         if (isset($data['image']) && $oldImage && $oldImage !== $data['image']) {
-            Storage::disk('public')->delete($oldImage);
+            Media::delete($oldImage);
         }
 
         return redirect()->route('admin.categories.index')->with('success', 'Đã cập nhật danh mục thành công.');
@@ -98,7 +98,7 @@ class CategoryController extends Controller
         $category->delete();
 
         if ($image) {
-            Storage::disk('public')->delete($image);
+            Media::delete($image);
         }
 
         return redirect()->route('admin.categories.index')->with('success', 'Đã xóa danh mục thành công.');

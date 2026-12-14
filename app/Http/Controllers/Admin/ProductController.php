@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Support\Media;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -52,7 +52,7 @@ class ProductController extends Controller
         $thumbnail = null;
 
         if ($request->hasFile('thumbnail')) {
-            $thumbnail = $request->file('thumbnail')->store('products', 'public');
+            $thumbnail = $request->file('thumbnail')->store('products', Media::diskName());
         }
 
         try {
@@ -64,7 +64,7 @@ class ProductController extends Controller
             });
         } catch (\Throwable $exception) {
             if ($thumbnail) {
-                Storage::disk('public')->delete($thumbnail);
+                Media::delete($thumbnail);
             }
             throw $exception;
         }
@@ -87,7 +87,7 @@ class ProductController extends Controller
     {
         $data = $this->validatedData($request, $product);
         $newThumbnail = $request->hasFile('thumbnail')
-            ? $request->file('thumbnail')->store('products', 'public')
+            ? $request->file('thumbnail')->store('products', Media::diskName())
             : null;
         $oldThumbnail = $product->thumbnail;
         $archivedVariantCount = 0;
@@ -129,13 +129,13 @@ class ProductController extends Controller
             });
         } catch (\Throwable $exception) {
             if ($newThumbnail) {
-                Storage::disk('public')->delete($newThumbnail);
+                Media::delete($newThumbnail);
             }
             throw $exception;
         }
 
         if ($newThumbnail && $oldThumbnail && $oldThumbnail !== $newThumbnail) {
-            Storage::disk('public')->delete($oldThumbnail);
+            Media::delete($oldThumbnail);
         }
 
         $message = $archivedVariantCount > 0
@@ -164,7 +164,7 @@ class ProductController extends Controller
         DB::transaction(fn () => $product->delete());
 
         if ($thumbnail) {
-            Storage::disk('public')->delete($thumbnail);
+            Media::delete($thumbnail);
         }
 
         return redirect()->route('admin.products.index')->with('success', 'Đã xóa sản phẩm thành công.');

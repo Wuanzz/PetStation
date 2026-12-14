@@ -1,17 +1,9 @@
 @extends('layouts.client')
 
 @php
-    $ogImageUrl = null;
-    if (filled($product->thumbnail)) {
-        $thumb = trim(str_replace('\\', '/', (string) $product->thumbnail));
-        if (filter_var($thumb, FILTER_VALIDATE_URL)) {
-            $ogImageUrl = $thumb;
-        } else {
-            $thumb = ltrim($thumb, '/');
-            $thumb = preg_replace('#^(?:public/)?storage/app/public/#i', '', $thumb);
-            $thumb = preg_replace('#^(?:public/)?storage/#i', '', $thumb);
-            $ogImageUrl = asset('storage/' . ltrim((string) $thumb, '/'));
-        }
+    $ogImageUrl = \App\Support\Media::url($product->thumbnail);
+    if (filled($ogImageUrl) && ! filter_var($ogImageUrl, FILTER_VALIDATE_URL)) {
+        $ogImageUrl = url($ogImageUrl);
     }
 @endphp
 

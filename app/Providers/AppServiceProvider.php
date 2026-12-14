@@ -22,6 +22,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RateLimiter::for('cron-expire', fn () => Limit::perMinute(3)->by('cron-expire'));
+        if (! $this->app->routesAreCached()) {
+            require base_path('routes/cron.php');
+        }
+
         RateLimiter::for('chat', function (Request $request): array {
             $identity = $request->user()
                 ? 'user:'.$request->user()->getAuthIdentifier()
