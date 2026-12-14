@@ -8,6 +8,8 @@ use App\Models\Product;
 use App\Models\SpaService;
 use App\Models\User;
 use App\Support\Media;
+use Cloudinary\Api\Exception\NotAllowed;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Session\Middleware\StartSession;
@@ -147,5 +149,61 @@ class ServerlessDeploymentTest extends TestCase
         $this->assertSame('first-image', Storage::disk('media-test')->get('products/a.png'));
         $this->artisan('media:push --overwrite')->assertSuccessful();
         $this->assertSame('changed-image', Storage::disk('media-test')->get('products/a.png'));
+    }
+
+    public function test_media_push_accepts_adapter_that_closes_the_stream(): void
+    {
+        config(['filesystems.media' => 'media-test']);
+        Storage::fake('public')->put('products/a.png', 'image');
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('exists')->once()->with('products/a.png')->andReturnFalse();
+        $disk->shouldReceive('put')->once()->andReturnUsing(function ($path, $stream) {
+            $this->assertSame('products/a.png', $path);
+            $this->assertTrue(is_resource($stream));
+            fclose($stream);
+
+            return true;
+        });
+        Storage::set('media-test', $disk);
+
+        $this->artisan('media:push')->expectsOutput('Đã upload 1 ảnh, bỏ qua 0 ảnh đã có.')->assertSuccessful();
+    }
+
+    public function test_media_push_preserves_permission_error_after_adapter_closes_stream(): void
+    {
+        config(['filesystems.media' => 'media-test']);
+        Storage::fake('public')->put('products/a.png', 'image');
+        $message = 'Request forbidden due to missing permissions (actions=["create"])';
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('exists')->once()->andReturnFalse();
+        $disk->shouldReceive('put')->once()->andReturnUsing(function ($path, $stream) use ($message) {
+            fclose($stream);
+            throw new NotAllowed($message);
+        });
+        Storage::set('media-test', $disk);
+
+        $this->artisan('media:push')
+            ->expectsOutput('Upload thất bại products/a.png: '.$message)
+            ->expectsOutput('Kiểm tra quyền API key Cloudinary, đặc biệt quyền tạo/upload tài nguyên (create).')
+            ->assertFailed();
+    }
+
+    public function test_media_push_reports_generic_error_and_closes_remaining_stream(): void
+    {
+        config(['filesystems.media' => 'media-test']);
+        Storage::fake('public')->put('products/a.png', 'image');
+        $capturedStream = null;
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('exists')->once()->andReturnFalse();
+        $disk->shouldReceive('put')->once()->andReturnUsing(function ($path, $stream) use (&$capturedStream) {
+            $capturedStream = $stream;
+            throw new \RuntimeException('Connection timed out');
+        });
+        Storage::set('media-test', $disk);
+
+        $this->artisan('media:push')
+            ->expectsOutput('Upload thất bại products/a.png: Connection timed out')
+            ->assertFailed();
+        $this->assertFalse(is_resource($capturedStream));
     }
 }
