@@ -1,18 +1,26 @@
 @extends('layouts.client')
 
-@section('title', 'Cửa hàng phụ kiện thú cưng | PetStation')
-@section('meta_description', 'Khám phá thức ăn, sản phẩm chăm sóc và phụ kiện phù hợp cho chó mèo tại PetStation.')
-@section('canonical_url', route('shop.index'))
+@php
+    $selectedCategory = isset($currentCategory) ? $currentCategory : null;
+@endphp
+@section('title', $selectedCategory ? $selectedCategory->name . ' | PetStation' : 'Cửa hàng phụ kiện thú cưng | PetStation')
+@section('meta_description', $selectedCategory ? 'Mua sắm ' . $selectedCategory->name . ' chính hãng, chọn lọc theo loài, độ tuổi và nhu cầu chăm sóc cho thú cưng tại PetStation.' : 'Khám phá thức ăn, sản phẩm chăm sóc và phụ kiện phù hợp cho chó mèo tại PetStation.')
+@section('canonical_url', $selectedCategory ? route('shop.index', ['category' => $selectedCategory->slug]) : route('shop.index'))
 
 @section('content')
 @php
     $speciesLabels = ['all' => 'Mọi loài', 'dog' => 'Chó', 'cat' => 'Mèo'];
     $ageLabels = ['junior' => 'Bé nhỏ', 'adult' => 'Trưởng thành', 'senior' => 'Cao tuổi'];
     $careLabels = ['nutrition' => 'Dinh dưỡng', 'hair_care' => 'Da & lông', 'flea_control' => 'Kiểm soát ve rận', 'toy_accessory' => 'Đồ chơi & phụ kiện'];
-    $categoryLabels = $categories->flatMap(fn ($category) => collect([$category])->concat($category->children))->pluck('name', 'id');
+    $allCategories = $categories->flatMap(fn ($category) => collect([$category])->concat($category->children));
+    $categoryLabelsBySlug = $allCategories->pluck('name', 'slug');
+    $categoryLabelsById = $allCategories->pluck('name', 'id');
+    $categoryFilter = $filters['category'] ?? null;
+    $activeCategoryName = $selectedCategory?->name
+        ?? (filled($categoryFilter) ? ($categoryLabelsBySlug[$categoryFilter] ?? $categoryLabelsById[$categoryFilter] ?? 'Danh mục đã chọn') : null);
     $activeFilters = collect([
         'q' => filled($filters['q'] ?? null) ? 'Từ khóa: “'.($filters['q'] ?? '').'”' : null,
-        'category' => filled($filters['category'] ?? null) ? ($categoryLabels[$filters['category']] ?? 'Danh mục đã chọn') : null,
+        'category' => $activeCategoryName,
         'species' => filled($filters['species'] ?? null) && ($filters['species'] ?? 'all') !== 'all' ? ($speciesLabels[$filters['species']] ?? null) : null,
         'age' => filled($filters['age'] ?? null) ? ($ageLabels[$filters['age']] ?? null) : null,
         'care_tag' => filled($filters['care_tag'] ?? null) ? ($careLabels[$filters['care_tag']] ?? null) : null,
@@ -71,7 +79,22 @@
         </div>
     @endif
 
-    <div class="mb-5 flex items-center justify-between lg:hidden"><button type="button" @click="filtersOpen = true" class="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/></svg>Bộ lọc @if($activeFilters->isNotEmpty())<span class="grid h-5 min-w-5 place-items-center rounded-full bg-orange-500 px-1 text-xs">{{ $activeFilters->count() }}</span>@endif</button><span class="text-sm text-stone-500"><b class="text-stone-900">{{ $products->total() }}</b> sản phẩm</span></div>
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 lg:hidden">
+        <div class="flex items-center gap-3">
+            <button type="button" @click="filtersOpen = true" class="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/></svg>Bộ lọc @if($activeFilters->isNotEmpty())<span class="grid h-5 min-w-5 place-items-center rounded-full bg-orange-500 px-1 text-xs">{{ $activeFilters->count() }}</span>@endif</button>
+            <span class="text-sm text-stone-500"><b class="text-stone-900">{{ $products->total() }}</b> sản phẩm</span>
+        </div>
+        <form method="GET" action="{{ route('shop.index') }}" class="flex items-center gap-2">
+            @foreach(request()->except(['sort', 'page']) as $key => $value)@if(is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach
+            <label for="sort-mobile" class="sr-only">Sắp xếp sản phẩm</label>
+            <select id="sort-mobile" name="sort" onchange="this.form.submit()" class="rounded-xl border-stone-200 bg-white py-2 text-sm font-semibold text-stone-700 focus:border-orange-500 focus:ring-orange-500">
+                <option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Mới nhất</option>
+                <option value="price_asc" @selected(($filters['sort'] ?? '') === 'price_asc')>Giá tăng dần</option>
+                <option value="price_desc" @selected(($filters['sort'] ?? '') === 'price_desc')>Giá giảm dần</option>
+                <option value="rating" @selected(($filters['sort'] ?? '') === 'rating')>Đánh giá cao nhất</option>
+            </select>
+        </form>
+    </div>
     <div x-cloak x-show="filtersOpen" x-transition.opacity class="fixed inset-0 z-40 bg-stone-950/50 backdrop-blur-sm lg:hidden" @click="filtersOpen = false" @keydown.escape.window="filtersOpen = false"></div>
 
     <div class="grid gap-7 lg:grid-cols-[288px_minmax(0,1fr)]">
@@ -80,7 +103,7 @@
             <form method="GET" action="{{ route('shop.index') }}" class="space-y-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm">
                 @if($isRecommended)<input type="hidden" name="recommended" value="1">@endif
                 <div class="border-b border-stone-100 p-5"><div class="flex items-center justify-between"><h2 class="font-black text-stone-900">Bộ lọc sản phẩm</h2><a href="{{ route('shop.index') }}" class="text-xs font-bold text-orange-600 hover:underline">Đặt lại</a></div><label for="q" class="sr-only">Từ khóa</label><div class="relative mt-4"><svg class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tìm sản phẩm..." class="w-full rounded-xl border-stone-200 py-2.5 pl-9 text-sm focus:border-orange-500 focus:ring-orange-500"></div></div>
-                <div class="border-b border-stone-100 p-5" x-data="{ open: true }"><button type="button" @click="open = !open" class="flex w-full items-center justify-between text-sm font-black text-stone-800">Danh mục <span class="text-stone-400 transition" :class="open && 'rotate-180'">⌄</span></button><div x-show="open" class="mt-3"><select id="category" name="category" class="w-full rounded-xl border-stone-200 text-sm focus:border-orange-500 focus:ring-orange-500"><option value="">Tất cả danh mục</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected(($filters['category'] ?? '') == $category->id)>{{ $category->name }}</option>@foreach($category->children as $child)<option value="{{ $child->id }}" @selected(($filters['category'] ?? '') == $child->id)>— {{ $child->name }}</option>@endforeach @endforeach</select></div></div>
+                <div class="border-b border-stone-100 p-5" x-data="{ open: true }"><button type="button" @click="open = !open" class="flex w-full items-center justify-between text-sm font-black text-stone-800">Danh mục <span class="text-stone-400 transition" :class="open && 'rotate-180'">⌄</span></button><div x-show="open" class="mt-3"><select id="category" name="category" class="w-full rounded-xl border-stone-200 text-sm focus:border-orange-500 focus:ring-orange-500"><option value="">Tất cả danh mục</option>@foreach($categories as $category)<option value="{{ $category->slug }}" @selected(($filters['category'] ?? '') === $category->slug || (string) ($filters['category'] ?? '') === (string) $category->id || $selectedCategory?->id === $category->id)>{{ $category->name }}</option>@foreach($category->children as $child)<option value="{{ $child->slug }}" @selected(($filters['category'] ?? '') === $child->slug || (string) ($filters['category'] ?? '') === (string) $child->id || $selectedCategory?->id === $child->id)>— {{ $child->name }}</option>@endforeach @endforeach</select></div></div>
                 <div class="border-b border-stone-100 p-5" x-data="{ open: true }"><button type="button" @click="open = !open" class="flex w-full items-center justify-between text-sm font-black text-stone-800">Loài <span class="text-stone-400 transition" :class="open && 'rotate-180'">⌄</span></button><div x-show="open" class="mt-3 grid grid-cols-3 gap-2 text-sm">@foreach(['all' => 'Tất cả', 'dog' => 'Chó', 'cat' => 'Mèo'] as $value => $label)<label class="cursor-pointer"><input class="peer sr-only" type="radio" name="species" value="{{ $value }}" @checked(($filters['species'] ?? 'all') === $value)><span class="block rounded-xl border border-stone-200 py-2 text-center font-semibold transition peer-checked:border-orange-500 peer-checked:bg-orange-50 peer-checked:text-orange-700">{{ $label }}</span></label>@endforeach</div></div>
                 <div class="border-b border-stone-100 p-5" x-data="{ open: true }"><button type="button" @click="open = !open" class="flex w-full items-center justify-between text-sm font-black text-stone-800">Độ tuổi <span class="text-stone-400 transition" :class="open && 'rotate-180'">⌄</span></button><div x-show="open" class="mt-3 space-y-2">@foreach(['' => 'Mọi độ tuổi', 'junior' => 'Bé nhỏ (dưới 12 tháng)', 'adult' => 'Trưởng thành', 'senior' => 'Cao tuổi'] as $value => $label)<label class="flex cursor-pointer items-center gap-3 text-sm text-stone-600"><input type="radio" name="age" value="{{ $value }}" class="border-stone-300 text-orange-500 focus:ring-orange-500" @checked(($filters['age'] ?? '') === $value)><span>{{ $label }}</span></label>@endforeach</div></div>
                 <div class="border-b border-stone-100 p-5" x-data="{ open: true }"><button type="button" @click="open = !open" class="flex w-full items-center justify-between text-sm font-black text-stone-800">Nhu cầu chăm sóc <span class="text-stone-400 transition" :class="open && 'rotate-180'">⌄</span></button><div x-show="open" class="mt-3"><select id="care_tag" name="care_tag" class="w-full rounded-xl border-stone-200 text-sm focus:border-orange-500 focus:ring-orange-500"><option value="">Tất cả nhu cầu</option>@foreach($careLabels as $value => $label)<option value="{{ $value }}" @selected(($filters['care_tag'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></div></div>

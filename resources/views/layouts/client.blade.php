@@ -1,12 +1,33 @@
+@php
+    $decodeSeo = static fn (string $value): string => trim(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $seoTitle = $decodeSeo($__env->yieldContent('title', 'PetStation - Phụ kiện & Spa Thú Cưng'));
+    $seoDescription = $decodeSeo($__env->yieldContent('meta_description', 'PetStation - Trạm mua sắm phụ kiện và đặt lịch Spa chăm sóc thú cưng trực tuyến'));
+    $seoCanonical = $decodeSeo($__env->yieldContent('canonical_url', url()->current()));
+    $seoRobots = $decodeSeo($__env->yieldContent('meta_robots', 'index, follow'));
+    $ogType = $decodeSeo($__env->yieldContent('og_type', 'website'));
+    $ogTitle = $decodeSeo($__env->yieldContent('og_title', $seoTitle));
+    $ogDescription = $decodeSeo($__env->yieldContent('og_description', $seoDescription));
+    $ogImage = $decodeSeo($__env->yieldContent('og_image', ''));
+@endphp
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="@yield('meta_description', 'PetStation - Trạm mua sắm phụ kiện và đặt lịch Spa chăm sóc thú cưng trực tuyến')">
-    <meta name="robots" content="@yield('meta_robots', 'index, follow')">
-    <link rel="canonical" href="@yield('canonical_url', url()->current())">
-    <title>@yield('title', 'PetStation - Phụ kiện & Spa Thú Cưng')</title>
+    <meta name="description" content="{{ $seoDescription }}">
+    <meta name="robots" content="{{ $seoRobots }}">
+    <link rel="canonical" href="{{ $seoCanonical }}">
+    <meta property="og:type" content="{{ $ogType }}">
+    <meta property="og:site_name" content="PetStation">
+    <meta property="og:locale" content="vi_VN">
+    <meta property="og:title" content="{{ $ogTitle }}">
+    <meta property="og:description" content="{{ $ogDescription }}">
+    <meta property="og:url" content="{{ $seoCanonical }}">
+    @if($ogImage !== '')
+        <meta property="og:image" content="{{ $ogImage }}">
+    @endif
+    <meta name="twitter:card" content="summary_large_image">
+    <title>{{ $seoTitle }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>[x-cloak]{display:none!important}</style>
     @stack('head')
@@ -55,7 +76,8 @@
                     </button>
                     <div x-cloak x-show="accountOpen" x-transition.origin.top.right x-on:click.outside="accountOpen = false" class="absolute right-0 mt-3 w-64 overflow-hidden rounded-2xl border border-stone-200 bg-white p-2 shadow-2xl shadow-slate-900/10">
                         <div class="border-b border-stone-100 px-3 py-2.5"><p class="truncate text-sm font-bold text-slate-900">{{ Auth::user()->name }}</p><p class="truncate text-xs text-stone-500">{{ Auth::user()->email }}</p></div>
-                        <a href="{{ route('my-pets.index') }}" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-orange-50 hover:text-orange-700"><span>🐾</span> Hồ sơ thú cưng</a>
+                        <a href="{{ route('profile.edit') }}" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-orange-50 hover:text-orange-700"><span>👤</span> Tài khoản của tôi</a>
+                        <a href="{{ route('my-pets.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-orange-50 hover:text-orange-700"><span>🐾</span> Hồ sơ thú cưng</a>
                         <a href="{{ route('my-orders.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-orange-50 hover:text-orange-700"><span>📦</span> Đơn hàng của tôi</a>
                         <a href="{{ route('my-appointments.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-teal-50 hover:text-teal-700"><span>✂️</span> Lịch hẹn Spa</a>
                         @if(in_array(Auth::user()->role, ['admin', 'staff']))<a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-teal-700 hover:bg-teal-50"><span>⚙️</span> Trang quản trị</a>@endif
@@ -77,7 +99,7 @@
                 <a href="{{ route('home') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Trang chủ</a><a href="{{ route('shop.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Cửa hàng</a><a href="{{ route('spa.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-teal-50 hover:text-teal-700">Dịch vụ Spa</a>
                 @auth
                     <div class="my-2 rounded-xl bg-stone-50 px-3 py-3"><p class="truncate font-black text-slate-900">{{ Auth::user()->name }}</p><p class="mt-0.5 truncate text-xs font-normal text-stone-500">{{ Auth::user()->email }}</p></div>
-                    <a href="{{ route('my-pets.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Hồ sơ thú cưng</a><a href="{{ route('my-orders.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Đơn hàng của tôi</a><a href="{{ route('my-appointments.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Lịch hẹn Spa</a>
+                    <a href="{{ route('profile.edit') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Tài khoản của tôi</a><a href="{{ route('my-pets.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Hồ sơ thú cưng</a><a href="{{ route('my-orders.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Đơn hàng của tôi</a><a href="{{ route('my-appointments.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Lịch hẹn Spa</a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))<a href="{{ route('admin.dashboard') }}" class="rounded-xl px-3 py-2.5 font-bold text-teal-700 hover:bg-teal-50">Trang quản trị</a>@endif
                     <form method="POST" action="{{ route('logout') }}">@csrf<button class="w-full rounded-xl px-3 py-2.5 text-left text-red-600 hover:bg-red-50">Đăng xuất</button></form>
                 @else

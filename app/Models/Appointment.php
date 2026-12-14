@@ -6,6 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 
 class Appointment extends Model
 {
+    public function getCanConfirmVietqrAttribute(): bool
+    {
+        return $this->payment_method === 'vietqr' && $this->payment_status === 'unpaid'
+            && ! in_array($this->status, ['cancelled', 'completed'], true)
+            && (float) $this->deposit_amount > 0;
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Appointment $appointment) {
+            $appointment->duration_minutes ??= SpaService::findOrFail($appointment->spa_service_id)->duration_minutes;
+        });
+    }
+
     protected $fillable = [
         'booking_code',
         'user_id',
@@ -14,6 +28,7 @@ class Appointment extends Model
         'staff_id',
         'appointment_date',
         'time_slot',
+        'duration_minutes',
         'total_price',
         'deposit_amount',
         'payment_method',
@@ -28,6 +43,7 @@ class Appointment extends Model
     {
         return [
             'appointment_date' => 'date',
+            'duration_minutes' => 'integer',
             'total_price' => 'decimal:0',
             'deposit_amount' => 'decimal:0',
             'payment_claimed_at' => 'datetime',
@@ -43,7 +59,7 @@ class Appointment extends Model
     // Thú cưng sử dụng dịch vụ
     public function pet()
     {
-        return $this->belongsTo(Pet::class);
+        return $this->belongsTo(Pet::class)->withTrashed();
     }
 
     // Gói dịch vụ Spa
@@ -55,7 +71,7 @@ class Appointment extends Model
     // Nhân viên chăm sóc phụ trách
     public function staff()
     {
-        return $this->belongsTo(User::class, 'staff_id');
+        return $this->belongsTo(User::class, 'staff_id')->withTrashed();
     }
 
     public function paymentEvents()

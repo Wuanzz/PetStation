@@ -14,14 +14,23 @@ class ShopController extends Controller
 {
     public function index(Request $request)
     {
+        $categoryValue = $request->input('category');
+        $currentCategory = filled($categoryValue) && is_scalar($categoryValue)
+            ? Category::where('slug', (string) $categoryValue)->first() : null;
+        if (! $currentCategory && is_scalar($categoryValue) && ctype_digit((string) $categoryValue)) {
+            $currentCategory = Category::find($categoryValue);
+            if ($currentCategory) {
+                $request->merge(['category' => $currentCategory->slug]);
+            }
+        }
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'category' => ['nullable', 'integer', 'exists:categories,id'],
+            'category' => ['nullable', 'string', 'exists:categories,slug'],
             'species' => ['nullable', 'in:dog,cat,all'],
             'age' => ['nullable', 'in:junior,adult,senior'],
             'care_tag' => ['nullable', 'in:nutrition,hair_care,flea_control,toy_accessory'],
             'min_price' => ['nullable', 'numeric', 'min:0'],
-            'max_price' => ['nullable', 'numeric', 'min:0', 'gte:min_price'],
+            'max_price' => ['nullable', 'numeric', 'min:0', ...($request->filled('min_price') ? ['gte:min_price'] : [])],
             'sort' => ['nullable', 'in:newest,price_asc,price_desc,rating'],
             'recommended' => ['nullable', 'boolean'],
         ], [
@@ -37,7 +46,9 @@ class ShopController extends Controller
             $filters['species'] = in_array($activePet->species, ['dog', 'cat'], true)
                 ? $activePet->species
                 : 'all';
-            $filters['age'] = $this->ageGroup($activePet->age_months);
+            if ($activePet->age_months !== null) {
+                $filters['age'] = $this->ageGroup($activePet->age_months);
+            }
             $healthNote = Str::lower(Str::ascii((string) $activePet->health_note));
             $prioritizeHairCare = Str::contains($healthNote, [
                 'da', 'long', 'rụng', 'rung', 'gàu', 'gau', 'ngứa', 'ngua', 'viêm', 'viem',
@@ -60,7 +71,7 @@ class ShopController extends Controller
         }
 
         if (! empty($filters['category'])) {
-            $category = Category::with('children:id,parent_id')->find($filters['category']);
+            $category = Category::with('children:id,parent_id')->where('slug', $filters['category'])->first();
             $categoryIds = $category ? $category->children->pluck('id')->push($category->id) : collect();
             $query->whereIn('category_id', $categoryIds);
         }
@@ -93,7 +104,7 @@ class ShopController extends Controller
             $query->orderByRaw("CASE WHEN care_tag = 'hair_care' THEN 0 ELSE 1 END");
         }
 
-        $minimumPrice = '(SELECT MIN(COALESCE(product_variants.sale_price, product_variants.price)) FROM product_variants WHERE product_variants.product_id = products.id)';
+        $minimumPrice = '(SELECT MIN(COALESCE(product_variants.sale_price, product_variants.price)) FROM product_variants WHERE product_variants.product_id = products.id AND product_variants.is_active = 1)';
         match ($filters['sort'] ?? 'newest') {
             'price_asc' => $query->orderByRaw("{$minimumPrice} ASC"),
             'price_desc' => $query->orderByRaw("{$minimumPrice} DESC"),
@@ -110,7 +121,7 @@ class ShopController extends Controller
             ->get();
 
         return view('client.shop.index', compact(
-            'products', 'categories', 'filters', 'activePet', 'isRecommended', 'prioritizeHairCare'
+            'products', 'categories', 'filters', 'activePet', 'isRecommended', 'prioritizeHairCare', 'currentCategory'
         ));
     }
 

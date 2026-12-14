@@ -1,2 +1,17 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /checkout
+Disallow: /cart
+Disallow: /profile
+Disallow: /my-orders
+Disallow: /my-appointments
+Disallow: /my-pets
+Disallow: /dashboard
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+
+# Thay https://petstation.vn bằng tên miền thật khi triển khai production
+Sitemap: https://petstation.vn/sitemap.xml

@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\SpaScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -44,9 +47,23 @@ class UserController extends Controller
             'role.in' => 'Chỉ có thể chuyển đổi giữa khách hàng và nhân viên.',
         ]);
 
-        $user->update($validated);
+        DB::transaction(function () use ($user, $validated) {
+            app(SpaScheduleService::class)->lockCoordinator();
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if ($locked->role === 'staff' && $validated['role'] !== 'staff') {
+                $this->assertNoLiveAssignments($locked);
+            }
+            $locked->update($validated);
+        });
 
         return back()->with('success', "Đã cập nhật vai trò của {$user->name}.");
+    }
+
+    private function assertNoLiveAssignments(User $user): void
+    {
+        if ($user->assignedAppointments()->whereNotIn('status', ['completed', 'cancelled'])->exists()) {
+            throw ValidationException::withMessages(['staff_id' => 'Cần bàn giao các lịch chưa kết thúc trước.']);
+        }
     }
 
     public function toggleActive(Request $request, User $user): RedirectResponse
@@ -55,7 +72,15 @@ class UserController extends Controller
             return back()->with('error', 'Bạn không thể tự khóa tài khoản đang đăng nhập.');
         }
 
-        $user->update(['is_active' => ! $user->is_active]);
+        DB::transaction(function () use ($user) {
+            app(SpaScheduleService::class)->lockCoordinator();
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if ($locked->is_active) {
+                $this->assertNoLiveAssignments($locked);
+            }
+            $locked->update(['is_active' => ! $locked->is_active]);
+            $user->refresh();
+        });
         $status = $user->is_active ? 'mở khóa' : 'khóa';
 
         return back()->with('success', "Đã {$status} tài khoản {$user->name}.");

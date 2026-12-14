@@ -1,5 +1,6 @@
 @extends('layouts.client')
 @section('title', 'Lịch hẹn Spa của tôi - PetStation')
+@section('meta_robots', 'noindex, nofollow')
 @section('content')
 @php
     $labels=['pending'=>'Chờ xác nhận','confirmed'=>'Đã xác nhận','in_progress'=>'Đang chăm sóc','completed'=>'Hoàn tất','cancelled'=>'Đã hủy'];

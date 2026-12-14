@@ -1,6 +1,7 @@
 @extends('layouts.client')
 
 @section('title', 'Hồ sơ thú cưng của tôi | PetStation')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">

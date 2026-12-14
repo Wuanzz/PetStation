@@ -17,6 +17,8 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^(?=(?:\D*\d){8,15}\D*$)[0-9+ .()-]+$/'],
+            'address' => ['nullable', 'string', 'max:1000'],
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',

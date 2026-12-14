@@ -16,9 +16,7 @@ use Illuminate\View\View;
 
 class OrderController extends Controller
 {
-    public function __construct(private readonly OrderLifecycleService $lifecycle)
-    {
-    }
+    public function __construct(private readonly OrderLifecycleService $lifecycle) {}
 
     public function index(Request $request): View
     {
@@ -49,7 +47,7 @@ class OrderController extends Controller
             ->where('user_id', Auth::id())
             ->whereIn('product_id', $order->items->pluck('variant.product_id')->filter()->unique())
             ->pluck('product_id');
-        $qrUrl = $order->payment_method === 'vietqr' && $order->payment_status === 'unpaid'
+        $qrUrl = $order->can_confirm_vietqr
             ? $this->vietQrUrl($order)
             : null;
 
@@ -63,7 +61,7 @@ class OrderController extends Controller
             return back()->with('error', 'Bạn chỉ có thể tự hủy đơn hàng đang chờ xác nhận.');
         }
 
-        $this->lifecycle->transition($order, 'cancelled');
+        $this->lifecycle->transition($order, 'cancelled', true);
 
         return redirect()->route('my-orders.show', $orderCode)->with('success', 'Đã hủy đơn hàng và hoàn lại tồn kho.');
     }

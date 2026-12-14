@@ -16,9 +16,9 @@ class OrderLifecycleService
         'shipping' => 'completed',
     ];
 
-    public function transition(Order $order, string $targetStatus): Order
+    public function transition(Order $order, string $targetStatus, bool $customerCancellation = false): Order
     {
-        return DB::transaction(function () use ($order, $targetStatus) {
+        return DB::transaction(function () use ($order, $targetStatus, $customerCancellation) {
             $lockedOrder = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
             $currentStatus = $lockedOrder->order_status;
 
@@ -26,6 +26,14 @@ class OrderLifecycleService
                 throw ValidationException::withMessages([
                     'order_status' => 'Đơn hàng đã kết thúc nên không thể thay đổi trạng thái.',
                 ]);
+            }
+
+            if ($customerCancellation && $currentStatus !== 'pending') {
+                throw ValidationException::withMessages(['order_status' => 'Chỉ có thể tự hủy đơn đang chờ xác nhận.']);
+            }
+            if (in_array($targetStatus, ['shipping', 'completed'], true)
+                && $lockedOrder->payment_method !== 'cod' && $lockedOrder->payment_status !== 'paid') {
+                throw ValidationException::withMessages(['payment_status' => 'Cần xác nhận thanh toán trước khi giao hàng.']);
             }
 
             $allowed = [self::NEXT_STATUS[$currentStatus] ?? null, 'cancelled'];
@@ -40,11 +48,11 @@ class OrderLifecycleService
                 $this->releaseVoucher($lockedOrder);
 
                 if ($lockedOrder->payment_status === 'paid') {
-                    $lockedOrder->payment_status = 'refunded';
+                    $lockedOrder->refund_status = 'pending';
                 }
             }
 
-            if ($targetStatus === 'completed' && $lockedOrder->payment_status === 'unpaid') {
+            if ($targetStatus === 'completed' && $lockedOrder->payment_method === 'cod' && $lockedOrder->payment_status === 'unpaid') {
                 $lockedOrder->payment_status = 'paid';
             }
 
@@ -86,6 +94,18 @@ class OrderLifecycleService
 
             return $lockedOrder->fresh();
         }, 3);
+    }
+
+    public function confirmRefund(Order $order): void
+    {
+        DB::transaction(function () use ($order) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->order_status !== 'cancelled' || $locked->refund_status !== 'pending' || $locked->payment_status !== 'paid') {
+                throw ValidationException::withMessages(['refund_status' => 'Đơn không ở trạng thái chờ hoàn tiền.']);
+            }
+            $locked->update(['refund_status' => 'completed', 'payment_status' => 'refunded',
+                'refunded_at' => now(), 'refund_confirmed_by' => auth()->id()]);
+        });
     }
 
     public function expireVnpay(Order $order): bool

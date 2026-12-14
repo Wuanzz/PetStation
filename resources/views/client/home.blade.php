@@ -60,7 +60,7 @@
         <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p class="text-xs font-black uppercase tracking-[0.18em] text-orange-600">Mua sắm dễ dàng</p><h2 class="mt-2 text-3xl font-black tracking-tight text-slate-900">Danh mục nổi bật</h2><p class="mt-2 text-slate-500">Chọn nhanh đúng nhóm sản phẩm bé đang cần.</p></div><a href="{{ route('shop.index') }}" class="text-sm font-bold text-orange-600 hover:text-orange-700">Xem tất cả danh mục →</a></div>
         <div class="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
             @forelse($categories as $category)
-                <a href="{{ route('shop.index', ['category' => $category->id]) }}" class="group overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm transition-all hover:-translate-y-1 hover:border-orange-200 hover:shadow-md">
+                <a href="{{ route('shop.index', ['category' => $category->slug]) }}" class="group overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm transition-all hover:-translate-y-1 hover:border-orange-200 hover:shadow-md">
                     <x-pet-image :path="$category->image" :alt="$category->name" type="category" class="aspect-square min-h-0 w-full" />
                     <div class="p-4"><h3 class="font-bold text-slate-900 transition group-hover:text-orange-600">{{ $category->name }}</h3><p class="mt-1 text-xs text-stone-500">{{ $category->products_count }} sản phẩm <span class="float-right text-orange-500">→</span></p></div>
                 </a>

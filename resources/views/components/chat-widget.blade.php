@@ -34,7 +34,7 @@
             x-transition:enter-end="translate-y-0 opacity-100"
             type="button"
             x-on:click="show()"
-            class="fixed bottom-20 right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 text-sm font-black text-white shadow-xl shadow-orange-950/20 ring-1 ring-orange-400 transition hover:-translate-y-0.5 hover:shadow-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-300 motion-reduce:transform-none sm:bottom-5 sm:right-5"
+            class="fixed bottom-4 right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 text-sm font-black text-white shadow-xl shadow-orange-950/20 ring-1 ring-orange-400 transition hover:-translate-y-0.5 hover:shadow-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-300 motion-reduce:transform-none sm:bottom-5 sm:right-5"
             aria-label="Hỏi PetStation"
             :aria-expanded="open.toString()"
             aria-controls="petstation-chat-dialog">

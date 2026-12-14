@@ -8,8 +8,22 @@ use Illuminate\Support\Collection;
 
 class CartService
 {
-    public function details(): array
+    public const FREE_SHIPPING_THRESHOLD = 399_000;
+
+    public const STANDARD_SHIPPING_FEE = 30_000;
+
+    public function shippingFee(int $subtotal): int
     {
+        if ($subtotal <= 0 || $subtotal >= self::FREE_SHIPPING_THRESHOLD) {
+            return 0;
+        }
+
+        return self::STANDARD_SHIPPING_FEE;
+    }
+
+    public function details(bool $sanitize = true): array
+    {
+        $sanitize = $sanitize && ! request()->routeIs('checkout.index');
         $originalCart = session('cart', []);
         $cart = collect($originalCart)
             ->mapWithKeys(fn ($item, $variantId) => [
@@ -51,7 +65,7 @@ class CartService
         ])->all();
         $wasSanitized = $this->normalizedCart($originalCart) !== $validCart;
 
-        if ($wasSanitized) {
+        if ($wasSanitized && $sanitize) {
             session(['cart' => $validCart]);
             if (! session()->has('warning')) {
                 session()->flash('warning', 'Giỏ hàng đã được cập nhật vì một số sản phẩm không còn bán, hết hàng hoặc có số lượng không hợp lệ.');
@@ -63,22 +77,40 @@ class CartService
         $voucherError = $voucher ? $this->voucherError($voucher, $subtotal) : null;
 
         if ($voucherError) {
-            session()->forget('applied_voucher');
+            if ($sanitize) {
+                session()->forget('applied_voucher');
+            }
             $voucher = null;
         }
 
         $discount = $voucher ? $this->discount($voucher, $subtotal) : 0;
+        $shippingFee = $this->shippingFee($subtotal);
 
         return [
             'items' => $items,
             'subtotal' => $subtotal,
             'voucher' => $voucher,
             'discount' => $discount,
-            'total' => max(0, $subtotal - $discount),
+            'shipping_fee' => $shippingFee,
+            'free_shipping_threshold' => self::FREE_SHIPPING_THRESHOLD,
+            'remaining_for_free_shipping' => $shippingFee === 0 ? 0 : max(0, self::FREE_SHIPPING_THRESHOLD - $subtotal),
+            'total' => max(0, $subtotal - $discount) + $shippingFee,
             'voucherError' => $voucherError,
             'cart' => $validCart,
             'count' => (int) $items->sum('quantity'),
             'wasSanitized' => $wasSanitized,
+        ];
+    }
+
+    public function quote(array $details): array
+    {
+        return [
+            'cart' => $details['cart'],
+            'prices' => $details['items']->mapWithKeys(fn ($i) => [$i->variant->id => $i->unit_price])->all(),
+            'voucher_id' => $details['voucher']?->id,
+            'discount' => $details['discount'],
+            'shipping_fee' => $details['shipping_fee'],
+            'total' => $details['total'],
         ];
     }
 

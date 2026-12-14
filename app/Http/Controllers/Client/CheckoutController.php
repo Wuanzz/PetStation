@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\ProductVariant;
+use App\Models\User;
 use App\Models\Voucher;
 use App\Services\CartService;
 use App\Services\VnpayPaymentService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,16 +22,20 @@ class CheckoutController extends Controller
     public function __construct(
         private readonly CartService $cartService,
         private readonly VnpayPaymentService $vnpay
-    )
-    {
-    }
+    ) {}
 
     public function index(): View|RedirectResponse
     {
         $cartData = $this->cartService->details();
+        session(['cart' => $cartData['cart']]);
+        if ($cartData['voucherError']) {
+            session()->forget('applied_voucher');
+        }
         if ($cartData['items']->isEmpty()) {
             return redirect()->route('cart.index')->withErrors(['cart' => 'Giỏ hàng đang trống.']);
         }
+
+        session(['checkout_quote' => $this->cartService->quote($cartData)]);
 
         return view('client.checkout.index', $cartData);
     }
@@ -38,7 +44,7 @@ class CheckoutController extends Controller
     {
         $data = $request->validate([
             'receiver_name' => ['required', 'string', 'max:255'],
-            'receiver_phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+ .()-]{8,20}$/'],
+            'receiver_phone' => ['required', 'string', 'max:20', 'regex:/^(?=(?:\D*\d){8,15}\D*$)[0-9+ .()-]+$/'],
             'shipping_address' => ['required', 'string', 'max:1000'],
             'note' => ['nullable', 'string', 'max:1000'],
             'payment_method' => ['required', 'in:cod,vietqr,vnpay'],
@@ -54,101 +60,119 @@ class CheckoutController extends Controller
             'payment_method.in' => 'Phương thức thanh toán không hợp lệ.',
         ]);
 
-        if ($data['payment_method'] === 'vnpay'
-            && (blank(config('services.vnpay.tmn_code')) || blank(config('services.vnpay.hash_secret')))) {
-            return back()->withInput()->withErrors([
-                'payment_method' => 'VNPay chưa được cấu hình. Vui lòng chọn phương thức thanh toán khác.',
-            ]);
-        }
-
-        $cart = $this->cartService->details()['cart'];
+        // Preserve the submitted cart and voucher until all transaction checks pass.
+        $cart = session('cart', []);
+        $quote = session('checkout_quote');
         if (empty($cart)) {
             return redirect()->route('cart.index')->withErrors(['cart' => 'Giỏ hàng đang trống.']);
         }
 
-        $order = DB::transaction(function () use ($cart, $data) {
-            $variantIds = collect(array_keys($cart))->map(fn ($id) => (int) $id)->sort()->values();
-            $variants = ProductVariant::query()
-                ->with('product.category')
-                ->whereIn('id', $variantIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+        try {
+            $order = DB::transaction(function () use ($cart, $data, $quote) {
+                User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
+                $variantIds = collect(array_keys($cart))->map(fn ($id) => (int) $id)->sort()->values();
+                $variants = ProductVariant::query()
+                    ->with('product.category')
+                    ->whereIn('id', $variantIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
-            if ($variants->count() !== $variantIds->count()) {
-                throw ValidationException::withMessages(['cart' => 'Một sản phẩm trong giỏ không còn tồn tại.']);
-            }
-
-            foreach ($cart as $variantId => $item) {
-                $variant = $variants->get((int) $variantId);
-                $quantity = (int) ($item['quantity'] ?? 0);
-
-                if ($quantity < 1
-                    || ! $variant->is_active
-                    || ! $variant->product?->is_active
-                    || ! $variant->product?->category?->is_active) {
-                    throw ValidationException::withMessages(['cart' => 'Giỏ hàng chứa sản phẩm không hợp lệ.']);
+                if ($variants->count() !== $variantIds->count()) {
+                    throw ValidationException::withMessages(['cart' => 'Một sản phẩm trong giỏ không còn tồn tại.']);
                 }
 
-                if ($quantity > $variant->stock_quantity) {
-                    throw ValidationException::withMessages([
-                        'cart' => "Sản phẩm {$variant->product->name} - {$variant->variant_name} chỉ còn {$variant->stock_quantity} sản phẩm.",
-                    ]);
+                foreach ($cart as $variantId => $item) {
+                    $variant = $variants->get((int) $variantId);
+                    $quantity = (int) ($item['quantity'] ?? 0);
+
+                    if ($quantity < 1 || $quantity > 999
+                        || ! $variant->is_active
+                        || ! $variant->product?->is_active
+                        || ! $variant->product?->category?->is_active) {
+                        throw ValidationException::withMessages(['cart' => 'Giỏ hàng chứa sản phẩm không hợp lệ.']);
+                    }
+
+                    if ($quantity > $variant->stock_quantity) {
+                        throw ValidationException::withMessages([
+                            'cart' => "Sản phẩm {$variant->product->name} - {$variant->variant_name} chỉ còn {$variant->stock_quantity} sản phẩm.",
+                        ]);
+                    }
                 }
-            }
 
-            $subtotal = $this->cartService->subtotalFromLockedVariants($variants, $cart);
-            $voucher = $this->lockedVoucher();
-            $discount = 0;
+                $subtotal = $this->cartService->subtotalFromLockedVariants($variants, $cart);
+                $voucher = $this->lockedVoucher();
+                $discount = 0;
 
-            if ($voucher) {
-                if ($error = $this->cartService->voucherError($voucher, $subtotal)) {
-                    throw ValidationException::withMessages(['voucher' => $error]);
+                if ($voucher) {
+                    if ($error = $this->cartService->voucherError($voucher, $subtotal)) {
+                        throw ValidationException::withMessages(['voucher' => $error]);
+                    }
+                    $discount = $this->cartService->discount($voucher, $subtotal);
                 }
-                $discount = $this->cartService->discount($voucher, $subtotal);
-            }
 
-            $order = Order::create([
-                'order_code' => $this->generateOrderCode(),
-                'user_id' => Auth::id(),
-                'voucher_id' => $voucher?->id,
-                'receiver_name' => $data['receiver_name'],
-                'receiver_phone' => $data['receiver_phone'],
-                'shipping_address' => $data['shipping_address'],
-                'note' => $data['note'] ?? null,
-                'subtotal' => $subtotal,
-                'discount_amount' => $discount,
-                'total_amount' => max(0, $subtotal - $discount),
-                'payment_method' => $data['payment_method'],
-                'payment_status' => 'unpaid',
-                'payment_expires_at' => $data['payment_method'] === 'vnpay'
-                    ? now()->addMinutes((int) config('services.vnpay.timeout_minutes', 15))
-                    : null,
-                'order_status' => 'pending',
-            ]);
+                $shippingFee = $this->cartService->shippingFee($subtotal);
+                $totalAmount = max(0, $subtotal - $discount) + $shippingFee;
+                $currentQuote = [
+                    'cart' => $cart,
+                    'prices' => $variants->mapWithKeys(fn ($v) => [$v->id => (int) ($v->sale_price ?? $v->price)])->all(),
+                    'voucher_id' => $voucher?->id, 'discount' => $discount,
+                    'shipping_fee' => $shippingFee, 'total' => $totalAmount,
+                ];
+                if ($quote !== null && $quote != $currentQuote) {
+                    throw ValidationException::withMessages(['cart' => 'Số lượng, giá hoặc phí giao hàng đã thay đổi. Vui lòng kiểm tra và xác nhận lại.']);
+                }
+                if ($totalAmount > 0 && $data['payment_method'] === 'vnpay'
+                    && (blank(config('services.vnpay.tmn_code')) || blank(config('services.vnpay.hash_secret')))) {
+                    throw ValidationException::withMessages(['payment_method' => 'VNPay chưa được cấu hình.']);
+                }
+                $isZeroTotal = $totalAmount === 0;
 
-            foreach ($cart as $variantId => $item) {
-                $variant = $variants->get((int) $variantId);
-                $quantity = (int) $item['quantity'];
-                $unitPrice = (int) ($variant->sale_price ?? $variant->price);
-
-                $order->items()->create([
-                    'product_variant_id' => $variant->id,
-                    'quantity' => $quantity,
-                    'unit_price' => $unitPrice,
+                $order = Order::create([
+                    'order_code' => $this->generateOrderCode(),
+                    'user_id' => Auth::id(),
+                    'voucher_id' => $voucher?->id,
+                    'receiver_name' => $data['receiver_name'],
+                    'receiver_phone' => $data['receiver_phone'],
+                    'shipping_address' => $data['shipping_address'],
+                    'note' => $data['note'] ?? null,
+                    'subtotal' => $subtotal,
+                    'discount_amount' => $discount,
+                    'shipping_fee' => $shippingFee,
+                    'total_amount' => $totalAmount,
+                    'payment_method' => $data['payment_method'],
+                    'payment_status' => $isZeroTotal ? 'paid' : 'unpaid',
+                    'payment_expires_at' => $data['payment_method'] === 'vnpay' && ! $isZeroTotal
+                        ? now()->addMinutes((int) config('services.vnpay.timeout_minutes', 15))
+                        : null,
+                    'order_status' => $isZeroTotal ? 'confirmed' : 'pending',
                 ]);
-                $variant->decrement('stock_quantity', $quantity);
-            }
 
-            $voucher?->increment('used_count');
+                foreach ($cart as $variantId => $item) {
+                    $variant = $variants->get((int) $variantId);
+                    $quantity = (int) $item['quantity'];
+                    $unitPrice = (int) ($variant->sale_price ?? $variant->price);
 
-            return $order;
-        }, 3);
+                    $order->items()->create([
+                        'product_variant_id' => $variant->id,
+                        'quantity' => $quantity,
+                        'unit_price' => $unitPrice,
+                    ]);
+                    $variant->decrement('stock_quantity', $quantity);
+                }
 
-        session()->forget(['cart', 'applied_voucher']);
+                $voucher?->increment('used_count');
 
-        if ($order->payment_method === 'vnpay') {
+                return $order;
+            }, 3);
+
+        } catch (ValidationException $exception) {
+            return redirect()->route('checkout.index')->withInput()->withErrors($exception->errors());
+        }
+        session()->forget(['cart', 'applied_voucher', 'checkout_quote']);
+
+        if ($order->payment_method === 'vnpay' && $order->total_amount > 0) {
             return redirect()->away($this->vnpayPaymentUrl($order, $request));
         }
 
@@ -164,7 +188,7 @@ class CheckoutController extends Controller
             ->firstOrFail();
 
         $qrUrl = null;
-        if ($order->payment_method === 'vietqr') {
+        if ($order->can_confirm_vietqr) {
             $qrUrl = sprintf(
                 'https://img.vietqr.io/image/%s-%s-compact2.png?%s',
                 rawurlencode((string) config('services.vietqr.bank_id')),
@@ -181,14 +205,17 @@ class CheckoutController extends Controller
 
     public function confirmVietQr(string $orderCode): RedirectResponse
     {
-        $order = Order::where('user_id', Auth::id())
-            ->where('order_code', $orderCode)
-            ->where('payment_method', 'vietqr')
-            ->firstOrFail();
+        $order = DB::transaction(function () use ($orderCode) {
+            $order = Order::where('user_id', Auth::id())->where('order_code', $orderCode)->lockForUpdate()->firstOrFail();
+            if (! $order->can_confirm_vietqr) {
+                throw ValidationException::withMessages(['payment_status' => 'Đơn không còn chờ chuyển khoản.']);
+            }
+            if (! $order->payment_claimed_at) {
+                $order->update(['payment_claimed_at' => now()]);
+            }
 
-        if (! $order->payment_claimed_at) {
-            $order->update(['payment_claimed_at' => now()]);
-        }
+            return $order;
+        });
 
         return redirect()->route('checkout.complete', $order->order_code)->with(
             'success',
@@ -206,7 +233,7 @@ class CheckoutController extends Controller
         return view('client.checkout.vnpay-return', compact('order', 'validSignature', 'successful'));
     }
 
-    public function vnpayIpn(Request $request): \Illuminate\Http\JsonResponse
+    public function vnpayIpn(Request $request): JsonResponse
     {
         $result = $this->vnpay->handle($request->query());
 
@@ -257,7 +284,7 @@ class CheckoutController extends Controller
             'vnp_ReturnUrl' => config('services.vnpay.return_url'),
             'vnp_IpAddr' => $request->ip() ?: '127.0.0.1',
             'vnp_CreateDate' => now()->format('YmdHis'),
-            'vnp_ExpireDate' => now()->addMinutes(15)->format('YmdHis'),
+            'vnp_ExpireDate' => ($order->payment_expires_at ?? now()->addMinutes((int) config('services.vnpay.timeout_minutes', 15)))->format('YmdHis'),
         ];
         ksort($params);
         $query = $this->vnpay->buildQuery($params);
@@ -265,5 +292,4 @@ class CheckoutController extends Controller
 
         return rtrim((string) config('services.vnpay.url'), '?').'?'.$query.'&vnp_SecureHash='.$secureHash;
     }
-
 }

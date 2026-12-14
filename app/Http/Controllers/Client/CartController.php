@@ -13,9 +13,7 @@ use Illuminate\View\View;
 
 class CartController extends Controller
 {
-    public function __construct(private readonly CartService $cartService)
-    {
-    }
+    public function __construct(private readonly CartService $cartService) {}
 
     public function index(): View
     {
@@ -46,7 +44,7 @@ class CartController extends Controller
         $currentQuantity = (int) ($cart[$variant->id]['quantity'] ?? 0);
         $newQuantity = $currentQuantity + (int) $data['quantity'];
 
-        if ($newQuantity > $variant->stock_quantity) {
+        if ($newQuantity > min(999, $variant->stock_quantity)) {
             return back()->withErrors([
                 'quantity' => "Kho chỉ còn {$variant->stock_quantity} sản phẩm; giỏ hàng của bạn đang có {$currentQuantity} sản phẩm.",
             ])->withInput();
@@ -54,6 +52,10 @@ class CartController extends Controller
 
         $cart[$variant->id] = ['quantity' => $newQuantity];
         session(['cart' => $cart]);
+
+        if ($request->boolean('buy_now')) {
+            return redirect()->route('checkout.index');
+        }
 
         return back()->with('success', 'Đã thêm sản phẩm vào giỏ hàng.');
     }

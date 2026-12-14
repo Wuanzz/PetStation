@@ -26,8 +26,9 @@
         $normalizedPath = preg_replace('#^(?:public/)?storage/#i', '', $normalizedPath);
     }
 
+    $extension = strtolower((string) pathinfo((string) $normalizedPath, PATHINFO_EXTENSION));
     $exists = filled($normalizedPath)
-        && str_ends_with(strtolower($normalizedPath), '.png')
+        && in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)
         && \Illuminate\Support\Facades\Storage::disk('public')->exists($normalizedPath);
     $imageUrl = $exists
         ? \Illuminate\Support\Facades\Storage::disk('public')->url($normalizedPath)

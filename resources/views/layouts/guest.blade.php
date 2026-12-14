@@ -6,6 +6,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <title>{{ $title ?? 'Tài khoản' }} | PetStation</title>
         <meta name="description" content="Đăng nhập hoặc tạo tài khoản PetStation để mua sắm, đặt lịch Spa và chăm sóc thú cưng của bạn.">
+        <meta name="robots" content="noindex, nofollow">
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <style>[x-cloak]{display:none!important}</style>
     </head>

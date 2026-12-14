@@ -1,22 +1,23 @@
 <?php
 
-use App\Http\Controllers\Admin\PetManagementController;
-use App\Http\Controllers\Admin\CategoryController;
-use App\Http\Controllers\Admin\ProductController;
-use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\OrderManagementController;
-use App\Http\Controllers\Admin\ReviewManagementController;
-use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Admin\AppointmentManagementController;
-use App\Http\Controllers\Admin\SpaServiceController;
+use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Client\PetController;
-use App\Http\Controllers\Client\HomeController;
-use App\Http\Controllers\Client\ShopController;
+use App\Http\Controllers\Admin\OrderManagementController;
+use App\Http\Controllers\Admin\PetManagementController;
+use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\ReviewManagementController;
+use App\Http\Controllers\Admin\SpaServiceController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Client\CartController;
 use App\Http\Controllers\Client\ChatController;
 use App\Http\Controllers\Client\CheckoutController;
+use App\Http\Controllers\Client\HomeController;
 use App\Http\Controllers\Client\OrderController;
+use App\Http\Controllers\Client\PetController;
+use App\Http\Controllers\Client\ShopController;
+use App\Http\Controllers\Client\SitemapController;
 use App\Http\Controllers\Client\SpaBookingController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Auth;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Route;
 
 // LAYOUT KHÁCH HÀNG (Storefront)
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('shop.show');
@@ -66,9 +68,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:a
     Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
     Route::patch('/appointments/{appointment}/assign', [AppointmentManagementController::class, 'assign'])->name('appointments.assign');
     Route::patch('/appointments/{appointment}/status', [AppointmentManagementController::class, 'updateStatus'])->name('appointments.status');
+    Route::patch('/appointments/{appointment}/confirm-payment', [AppointmentManagementController::class, 'confirmPayment'])->name('appointments.confirm-payment');
     Route::patch('/appointments/{appointment}/reconcile-deposit', [AppointmentManagementController::class, 'reconcileDeposit'])->name('appointments.reconcile-deposit');
 
     Route::middleware('role:admin')->group(function () {
+        Route::patch('/orders/{order}/confirm-refund', [OrderManagementController::class, 'confirmRefund'])->name('orders.confirm-refund');
         Route::resource('categories', CategoryController::class)->except('show');
         Route::resource('products', ProductController::class)->except('show');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');

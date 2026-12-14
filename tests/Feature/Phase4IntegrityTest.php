@@ -83,7 +83,7 @@ class Phase4IntegrityTest extends TestCase
     {
         $html = Blade::render('<x-virtual-pet />');
 
-        $this->assertStringContainsString("prefers-reduced-motion: reduce", $html);
+        $this->assertStringContainsString('prefers-reduced-motion: reduce', $html);
         $this->assertStringContainsString('state === petState && imageOk[petState]', $html);
         $this->assertStringContainsString('if (this.reducedMotion)', $html);
     }
@@ -164,7 +164,7 @@ class Phase4IntegrityTest extends TestCase
         $this->actingAs($first)->withSession(['cart' => [$variant->id => ['quantity' => 1]]])
             ->post(route('checkout.store'), $checkout)->assertRedirect();
         $this->actingAs($second)->withSession(['cart' => [$variant->id => ['quantity' => 1]]])
-            ->post(route('checkout.store'), $checkout)->assertRedirect(route('cart.index'));
+            ->post(route('checkout.store'), $checkout)->assertRedirect(route('checkout.index'))->assertSessionHasErrors('cart');
 
         $this->assertSame(0, $variant->fresh()->stock_quantity);
         $this->assertSame(1, Order::count());

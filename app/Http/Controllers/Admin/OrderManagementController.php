@@ -12,9 +12,7 @@ use Illuminate\View\View;
 
 class OrderManagementController extends Controller
 {
-    public function __construct(private readonly OrderLifecycleService $lifecycle)
-    {
-    }
+    public function __construct(private readonly OrderLifecycleService $lifecycle) {}
 
     public function index(Request $request): View
     {
@@ -68,6 +66,13 @@ class OrderManagementController extends Controller
         $this->lifecycle->transition($order, $data['order_status']);
 
         return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');
+    }
+
+    public function confirmRefund(Order $order): RedirectResponse
+    {
+        $this->lifecycle->confirmRefund($order);
+
+        return back()->with('success', 'Đã xác nhận hoàn tiền.');
     }
 
     public function reconcileVietQr(Order $order): RedirectResponse

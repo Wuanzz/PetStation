@@ -1,6 +1,7 @@
 @extends('layouts.client')
 
 @section('title', 'Giỏ hàng | PetStation')
+@section('meta_robots', 'noindex, nofollow')
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -48,7 +49,7 @@
                         @error('code')<p class="mt-2 flex items-center gap-1 text-xs font-semibold text-red-600"><span>✕</span> {{ $message }}</p>@enderror
                     @endif
                 </div>
-                <dl class="mt-5 space-y-3 text-sm"><div class="flex justify-between"><dt class="text-stone-500">Tạm tính</dt><dd class="font-bold">{{ number_format($subtotal, 0, ',', '.') }}₫</dd></div><div class="flex justify-between"><dt class="text-stone-500">Phí giao hàng</dt><dd class="font-bold text-teal-700">Tính ở bước sau</dd></div><div class="flex justify-between"><dt class="text-stone-500">Giảm giá</dt><dd class="font-bold text-teal-700">−{{ number_format($discount, 0, ',', '.') }}₫</dd></div><div class="flex items-end justify-between border-t border-stone-200 pt-4"><dt class="font-black">Tổng cộng</dt><dd class="text-2xl font-black text-orange-600">{{ number_format($total, 0, ',', '.') }}₫</dd></div></dl>
+                <dl class="mt-5 space-y-3 text-sm"><div class="flex justify-between"><dt class="text-stone-500">Tạm tính</dt><dd class="font-bold">{{ number_format($subtotal, 0, ',', '.') }}₫</dd></div><div class="flex justify-between"><dt class="text-stone-500">Phí giao hàng</dt><dd class="font-bold {{ $shipping_fee === 0 ? 'text-teal-700' : 'text-slate-900' }}">{{ $shipping_fee === 0 ? 'Miễn phí' : number_format($shipping_fee, 0, ',', '.').'₫' }}</dd></div>@if($remaining_for_free_shipping > 0)<p class="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Mua thêm <b>{{ number_format($remaining_for_free_shipping, 0, ',', '.') }}₫</b> để được miễn phí vận chuyển (từ {{ number_format($free_shipping_threshold, 0, ',', '.') }}₫).</p>@else<p class="rounded-xl bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-700">✓ Đơn hàng của bạn được miễn phí vận chuyển.</p>@endif<div class="flex justify-between"><dt class="text-stone-500">Giảm giá</dt><dd class="font-bold text-teal-700">−{{ number_format($discount, 0, ',', '.') }}₫</dd></div><div class="flex items-end justify-between border-t border-stone-200 pt-4"><dt class="font-black">Tổng cộng</dt><dd class="text-2xl font-black text-orange-600">{{ number_format($total, 0, ',', '.') }}₫</dd></div></dl>
                 <a href="{{ route('checkout.index') }}" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 py-3.5 font-black text-white shadow-lg shadow-orange-100 transition hover:-translate-y-0.5 hover:bg-orange-600">{{ Auth::check() ? 'Tiến hành thanh toán' : 'Đăng nhập để thanh toán' }} <span>→</span></a>
                 <div class="mt-4 flex items-center justify-center gap-2 text-xs text-stone-500"><span>🔒</span> Giao dịch được bảo mật an toàn</div>
             </aside>

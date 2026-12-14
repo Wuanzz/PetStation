@@ -5,11 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\User;
+use App\Services\SpaScheduleService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -40,6 +41,7 @@ class AppointmentManagementController extends Controller
             'staff_id.exists' => 'Nhân viên được chọn không tồn tại.',
         ]);
         DB::transaction(function () use ($data, $appointment): void {
+            app(SpaScheduleService::class)->lockCoordinator();
             $locked = Appointment::with('spaService')->lockForUpdate()->findOrFail($appointment->id);
             if (in_array($locked->status, ['completed', 'cancelled'], true)) {
                 throw ValidationException::withMessages(['staff_id' => 'Không thể phân công lại lịch đã kết thúc.']);
@@ -47,7 +49,11 @@ class AppointmentManagementController extends Controller
 
             $staffId = $data['staff_id'] ?? null;
             if ($staffId === null) {
+                if ($locked->status === 'in_progress') {
+                    throw ValidationException::withMessages(['staff_id' => 'Cần bàn giao nhân viên khi dịch vụ đang thực hiện.']);
+                }
                 $locked->update(['staff_id' => null]);
+
                 return;
             }
 
@@ -57,7 +63,6 @@ class AppointmentManagementController extends Controller
             }
 
             $start = Carbon::parse($locked->appointment_date->format('Y-m-d').' '.$locked->time_slot);
-            $end = $start->copy()->addMinutes($locked->spaService->duration_minutes);
             $conflicts = Appointment::with('spaService')
                 ->where('staff_id', $staffId)
                 ->whereDate('appointment_date', $locked->appointment_date)
@@ -66,12 +71,7 @@ class AppointmentManagementController extends Controller
                 ->lockForUpdate()
                 ->get();
 
-            $overlap = $conflicts->first(function (Appointment $other) use ($start, $end): bool {
-                $otherStart = Carbon::parse($other->appointment_date->format('Y-m-d').' '.$other->time_slot);
-                $otherEnd = $otherStart->copy()->addMinutes($other->spaService->duration_minutes);
-
-                return $start->lt($otherEnd) && $end->gt($otherStart);
-            });
+            $overlap = $conflicts->first(fn ($other) => app(SpaScheduleService::class)->overlaps($other, $start, $locked->duration_minutes ?? $locked->spaService->duration_minutes));
 
             if ($overlap) {
                 throw ValidationException::withMessages([
@@ -118,13 +118,29 @@ class AppointmentManagementController extends Controller
                     'note' => $note,
                 ]);
             }
-            if ($data['status'] === 'completed') {
-                $payload['payment_status'] = 'paid';
+            if ($data['status'] === 'in_progress'
+                && ! User::whereKey($locked->staff_id)->where('role', 'staff')->where('is_active', true)->exists()) {
+                throw ValidationException::withMessages(['staff_id' => 'Nhân viên phụ trách không còn hoạt động.']);
             }
             $locked->update($payload);
         });
 
         return back()->with('success', 'Đã cập nhật trạng thái lịch hẹn.');
+    }
+
+    public function confirmPayment(Appointment $appointment): RedirectResponse
+    {
+        DB::transaction(function () use ($appointment) {
+            $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'completed' || $locked->payment_status === 'paid') {
+                throw ValidationException::withMessages(['payment_status' => 'Chỉ xác nhận thu đủ tiền cho lịch đã hoàn thành.']);
+            }
+            $locked->paymentEvents()->create(['actor_id' => Auth::id(), 'event_type' => 'balance_reconciled',
+                'from_status' => $locked->payment_status, 'to_status' => 'paid', 'note' => 'Nhân viên xác nhận đã thu đủ tiền.']);
+            $locked->update(['payment_status' => 'paid']);
+        });
+
+        return back()->with('success', 'Đã xác nhận thu đủ tiền dịch vụ.');
     }
 
     public function reconcileDeposit(Appointment $appointment): RedirectResponse
@@ -134,7 +150,7 @@ class AppointmentManagementController extends Controller
             if ($locked->payment_method !== 'vietqr' || $locked->payment_status !== 'unpaid') {
                 throw ValidationException::withMessages(['payment_status' => 'Lịch hẹn này không ở trạng thái chờ đối soát VietQR.']);
             }
-            if ($locked->status === 'cancelled') {
+            if (in_array($locked->status, ['cancelled', 'completed'], true)) {
                 throw ValidationException::withMessages(['payment_status' => 'Không thể xác nhận cọc cho lịch đã hủy.']);
             }
 

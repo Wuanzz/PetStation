@@ -82,12 +82,13 @@
      x-on:resize.window.debounce.150ms="keepInViewport()"
      x-on:petstation-chat-state.window="handleChatState($event.detail.open)"
      :style="`left: ${posX}px`"
-     class="pointer-events-none fixed bottom-24 z-20 w-32 select-none sm:bottom-6 sm:w-36">
-    <button x-cloak x-show="minimized" x-transition type="button" x-on:click="restore()" class="pointer-events-auto ml-auto flex items-center gap-1.5 rounded-full border border-orange-200 bg-white/95 px-3 py-2 text-xs font-black text-orange-700 shadow-lg backdrop-blur" :aria-label="`Hiện lại ${name}`">
+     class="pointer-events-none fixed bottom-20 z-20 w-28 select-none sm:bottom-6 sm:w-36">
+    <button x-cloak x-show="minimized" x-transition type="button" x-on:click="restore()" class="pointer-events-auto mr-auto flex items-center gap-1.5 rounded-full border border-orange-200 bg-white/95 px-3 py-2 text-xs font-black text-orange-700 shadow-lg backdrop-blur" :aria-label="`Hiện lại ${name}`">
         <span x-text="emoji"></span><span>Gọi bé</span>
     </button>
 
     <div x-show="!minimized" x-transition.opacity.duration.200ms class="relative">
+    <button type="button" x-on:click.stop="minimize()" class="pointer-events-auto absolute -right-1 -top-1 z-10 grid h-7 w-7 place-items-center rounded-full border border-stone-200 bg-white/95 text-xs font-bold text-stone-600 shadow-md transition hover:bg-stone-100 lg:hidden" :aria-label="`Thu gọn ${name}`" title="Thu gọn thú cưng">✕</button>
     <div x-show="bubble" x-transition :style="bubblePositionStyle()" class="pointer-events-auto absolute bottom-full mb-2 hidden w-64 max-w-[calc(100vw-2rem)] rounded-2xl border-2 border-orange-300 bg-white p-3 text-xs text-gray-800 shadow-xl lg:block">
         <button type="button" x-on:click="bubble = false" class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px]">✕</button>
         <p x-text="message" class="pr-1 leading-relaxed"></p>
@@ -167,11 +168,12 @@
             },
 
             widgetWidth() {
-                return window.innerWidth < 640 ? 128 : 144;
+                return window.innerWidth < 640 ? 112 : 144;
             },
 
             maxPosition() {
-                return Math.max(16, window.innerWidth - this.widgetWidth() - 16);
+                const rightReserve = window.innerWidth >= 640 ? 204 : 16;
+                return Math.max(16, window.innerWidth - this.widgetWidth() - rightReserve);
             },
 
             keepInViewport() {
@@ -190,6 +192,9 @@
                 this.bubble = false;
                 this.manualSleep = true;
                 this.state = 'sleeping';
+                if (window.innerWidth < 1024) {
+                    this.posX = 16;
+                }
             },
 
             handleChatState(isOpen) {

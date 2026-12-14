@@ -1,17 +1,38 @@
 @extends('layouts.client')
 
+@php
+    $ogImageUrl = null;
+    if (filled($product->thumbnail)) {
+        $thumb = trim(str_replace('\\', '/', (string) $product->thumbnail));
+        if (filter_var($thumb, FILTER_VALIDATE_URL)) {
+            $ogImageUrl = $thumb;
+        } else {
+            $thumb = ltrim($thumb, '/');
+            $thumb = preg_replace('#^(?:public/)?storage/app/public/#i', '', $thumb);
+            $thumb = preg_replace('#^(?:public/)?storage/#i', '', $thumb);
+            $ogImageUrl = asset('storage/' . ltrim((string) $thumb, '/'));
+        }
+    }
+@endphp
+
 @section('title', $product->name . ' | PetStation')
 @section('meta_description', \Illuminate\Support\Str::limit(strip_tags($product->description ?: 'Mua ' . $product->name . ' chính hãng tại PetStation.'), 155))
 @section('canonical_url', route('shop.show', $product->slug))
+@section('og_type', 'product')
+@if($ogImageUrl)
+    @section('og_image', $ogImageUrl)
+@endif
 
 @push('head')
 @php
-    $schemaVariant = $product->variants->first();
+    $schemaVariant = $product->variants->first(fn ($variant) => $variant->stock_quantity > 0)
+        ?? $product->variants->first();
     $productSchema = [
         '@context' => 'https://schema.org',
         '@type' => 'Product',
         'name' => $product->name,
         'description' => strip_tags($product->description ?: 'Mua '.$product->name.' chính hãng tại PetStation.'),
+        'image' => $ogImageUrl,
         'sku' => $schemaVariant?->sku,
         'url' => route('shop.show', $product->slug),
         'brand' => ['@type' => 'Brand', 'name' => 'PetStation'],
@@ -34,7 +55,7 @@
     }
     $productSchema = array_filter($productSchema, fn ($value) => $value !== null);
 @endphp
-<script type="application/ld+json">{!! json_encode($productSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+<script type="application/ld+json">{!! json_encode($productSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 @endpush
 
 @section('content')
@@ -50,7 +71,7 @@
 
     <nav aria-label="Đường dẫn điều hướng" class="mb-6 flex flex-wrap items-center gap-2 text-sm text-stone-500">
         <a href="{{ route('home') }}" class="font-medium hover:text-orange-600">Trang chủ</a><svg class="h-4 w-4 text-stone-300" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 4 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <a href="{{ route('shop.index', ['category' => $product->category_id]) }}" class="font-medium hover:text-orange-600">{{ $product->category->name }}</a><svg class="h-4 w-4 text-stone-300" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 4 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <a href="{{ route('shop.index', ['category' => $product->category->slug]) }}" class="font-medium hover:text-orange-600">{{ $product->category->name }}</a><svg class="h-4 w-4 text-stone-300" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 4 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="max-w-xs truncate font-semibold text-stone-800" aria-current="page">{{ $product->name }}</span>
     </nav>
 
@@ -126,7 +147,8 @@
 
                 <form action="{{ route('cart.add') }}" method="POST" class="mt-4" @submit="normalizeQuantity()">@csrf<input type="hidden" name="product_variant_id" :value="selected.id"><div class="flex flex-col gap-3 sm:flex-row">
                     <div class="flex h-14 items-center justify-between rounded-xl border border-stone-200 bg-white p-1 sm:w-36"><button type="button" @click="decrease()" :disabled="selected.stock === 0 || quantity <= 1" class="grid h-11 w-11 place-items-center rounded-lg text-xl font-bold text-stone-600 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Giảm số lượng">−</button><input type="number" name="quantity" x-model.number="quantity" @input="normalizeQuantity()" @change="normalizeQuantity()" @blur="normalizeQuantity()" min="1" :max="Math.max(1, selected.stock)" :disabled="selected.stock === 0" inputmode="numeric" class="w-10 border-0 bg-transparent p-0 text-center font-black focus:ring-0"><button type="button" @click="increase()" :disabled="selected.stock === 0 || quantity >= selected.stock" class="grid h-11 w-11 place-items-center rounded-lg text-xl font-bold text-stone-600 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Tăng số lượng">+</button></div>
-                    <button type="submit" :disabled="selected.stock === 0" class="flex h-14 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 font-black text-white shadow-md shadow-orange-200 transition hover:bg-orange-600 hover:shadow-lg disabled:cursor-not-allowed disabled:bg-stone-300 disabled:shadow-none"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2 12h10l2-8H6M9 21h.01M17 21h.01" stroke-linecap="round" stroke-linejoin="round"/></svg><span x-text="selected.stock > 0 ? 'Thêm vào giỏ hàng' : 'Biến thể này đã hết hàng'"></span></button>
+                    <button type="submit" :disabled="selected.stock === 0" class="flex h-14 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-orange-500 bg-white px-5 font-black text-orange-600 transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2 12h10l2-8H6M9 21h.01M17 21h.01" stroke-linecap="round" stroke-linejoin="round"/></svg><span x-text="selected.stock > 0 ? 'Thêm vào giỏ' : 'Hết hàng'"></span></button>
+                    <button type="submit" name="buy_now" value="1" :disabled="selected.stock === 0" class="flex h-14 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 font-black text-white shadow-md shadow-orange-200 transition hover:bg-orange-600 hover:shadow-lg disabled:cursor-not-allowed disabled:bg-stone-300 disabled:shadow-none"><span>⚡</span><span x-text="selected.stock > 0 ? 'Mua ngay' : 'Biến thể này đã hết hàng'"></span></button>
                 </div></form>
                 <div class="mt-5 grid grid-cols-3 gap-2 border-t border-stone-100 pt-5 text-center text-xs font-semibold text-stone-500"><div><span class="mb-1 block text-lg" aria-hidden="true">✓</span>Hàng chính hãng</div><div><span class="mb-1 block text-lg" aria-hidden="true">↺</span>Đổi trả dễ dàng</div><div><span class="mb-1 block text-lg" aria-hidden="true">⚡</span>Giao hàng nhanh</div></div>
             </div></template>
@@ -135,7 +157,7 @@
     </section>
 
     <section id="thong-tin-chi-tiet" class="mt-9 overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-sm" x-data="{ tab: 'description' }">
-        <div class="flex border-b border-stone-200 px-4 sm:px-7"><button type="button" @click="tab = 'description'" class="relative px-4 py-5 text-sm font-black transition sm:text-base" :class="tab === 'description' ? 'text-orange-600 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-orange-500' : 'text-stone-500 hover:text-stone-800'">Mô tả chi tiết sản phẩm</button><button type="button" @click="tab = 'reviews'" class="relative px-4 py-5 text-sm font-black transition sm:text-base" :class="tab === 'reviews' ? 'text-orange-600 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-orange-500' : 'text-stone-500 hover:text-stone-800'">Đánh giá từ khách hàng <span class="ml-1 rounded-full bg-stone-100 px-2 py-0.5 text-xs">{{ $product->approved_reviews_count }}</span></button></div>
+        <div class="flex overflow-x-auto border-b border-stone-200 px-4 sm:px-7"><button type="button" @click="tab = 'description'" class="relative shrink-0 whitespace-nowrap px-4 py-5 text-sm font-black transition sm:text-base" :class="tab === 'description' ? 'text-orange-600 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-orange-500' : 'text-stone-500 hover:text-stone-800'">Mô tả chi tiết sản phẩm</button><button type="button" @click="tab = 'reviews'" class="relative shrink-0 whitespace-nowrap px-4 py-5 text-sm font-black transition sm:text-base" :class="tab === 'reviews' ? 'text-orange-600 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-orange-500' : 'text-stone-500 hover:text-stone-800'">Đánh giá từ khách hàng <span class="ml-1 rounded-full bg-stone-100 px-2 py-0.5 text-xs">{{ $product->approved_reviews_count }}</span></button></div>
         <div x-show="tab === 'description'" x-transition.opacity class="p-6 sm:p-8"><h2 class="text-xl font-black text-stone-900">Thông tin về {{ $product->name }}</h2><div class="mt-4 max-w-4xl whitespace-pre-line text-base leading-8 text-stone-600">{{ $product->description ?: 'Thông tin chi tiết đang được PetStation cập nhật.' }}</div></div>
         <div x-cloak x-show="tab === 'reviews'" x-transition.opacity class="p-6 sm:p-8">
             <div class="grid gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -146,7 +168,7 @@
     </section>
 
     <section class="mt-12">
-        <div class="flex items-end justify-between gap-4"><div><p class="text-sm font-black uppercase tracking-[0.14em] text-teal-700">Có thể bạn sẽ thích</p><h2 class="mt-1 text-2xl font-black text-stone-900 md:text-3xl">Sản phẩm cùng danh mục</h2></div><a href="{{ route('shop.index', ['category' => $product->category_id]) }}" class="shrink-0 text-sm font-black text-orange-600 hover:underline">Xem tất cả</a></div>
+        <div class="flex items-end justify-between gap-4"><div><p class="text-sm font-black uppercase tracking-[0.14em] text-teal-700">Có thể bạn sẽ thích</p><h2 class="mt-1 text-2xl font-black text-stone-900 md:text-3xl">Sản phẩm cùng danh mục</h2></div><a href="{{ route('shop.index', ['category' => $product->category->slug]) }}" class="shrink-0 text-sm font-black text-orange-600 hover:underline">Xem tất cả</a></div>
         <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             @forelse($relatedProducts as $related)
                 @php

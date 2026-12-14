@@ -4,9 +4,9 @@
 @section('header_title', 'Danh mục sản phẩm')
 
 @section('content')
-<div class="flex items-center justify-between mb-5">
-    <div><h2 class="text-xl font-black">Danh mục cha – con</h2><p class="text-sm text-gray-500 mt-1">Đường dẫn tối ưu tìm kiếm được tạo tự động từ tên tiếng Việt.</p></div>
-    <a href="{{ route('admin.categories.create') }}" class="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-4 py-2.5 rounded-xl text-sm">+ Thêm danh mục</a>
+<div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div><h2 class="text-xl font-black">Danh mục cha – con</h2><p class="mt-1 text-sm text-gray-500">Đường dẫn tối ưu tìm kiếm được tạo tự động từ tên tiếng Việt.</p></div>
+    <a href="{{ route('admin.categories.create') }}" class="w-fit shrink-0 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600">+ Thêm danh mục</a>
 </div>
 
 <form method="GET" action="{{ route('admin.categories.index') }}" class="mb-5 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_190px_190px_auto_auto]">

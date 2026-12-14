@@ -75,6 +75,7 @@ class ProductController extends Controller
     public function edit(Product $product)
     {
         $product->load('variants');
+        session(['inventory_baseline.'.$product->id => $product->variants->pluck('stock_quantity', 'id')->all()]);
 
         return view('admin.products.edit', [
             'product' => $product,
@@ -98,8 +99,17 @@ class ProductController extends Controller
                 $keptIds = [];
                 foreach ($data['variants'] as $variant) {
                     if (! empty($variant['id'])) {
-                        $existing = $product->variants()->whereKey($variant['id'])->firstOrFail();
-                        $existing->update($this->variantPayload($variant));
+                        $existing = $product->variants()->whereKey($variant['id'])->lockForUpdate()->firstOrFail();
+                        $payload = $this->variantPayload($variant);
+                        $baseline = session('inventory_baseline.'.$product->id.'.'.$existing->id);
+                        if ($baseline !== null && (int) $variant['stock_quantity'] === (int) $baseline) {
+                            unset($payload['stock_quantity']);
+                        } elseif (($baseline !== null && (int) $existing->stock_quantity !== (int) $baseline)
+                            || ($baseline === null && (int) $variant['stock_quantity'] !== (int) $existing->stock_quantity)) {
+                            throw ValidationException::withMessages(['stock_quantity' => 'Tồn kho đã thay đổi hoặc phiên chỉnh sửa hết hạn. Vui lòng tải lại sản phẩm.']);
+                        }
+                        $payload['is_active'] = $existing->is_active;
+                        $existing->update($payload);
                         $keptIds[] = $existing->id;
                     } else {
                         $created = $product->variants()->create($this->variantPayload($variant));

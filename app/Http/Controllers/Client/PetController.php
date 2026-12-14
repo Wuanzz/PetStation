@@ -22,7 +22,7 @@ class PetController extends Controller
 
     public function create(): View
     {
-        return view('client.pets.create', ['pet' => new Pet()]);
+        return view('client.pets.create', ['pet' => new Pet]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -57,6 +57,11 @@ class PetController extends Controller
         $pet = $this->ownedPet($request, $pet);
 
         DB::transaction(function () use ($request, $pet): void {
+            $pet = Pet::whereKey($pet->id)->lockForUpdate()->firstOrFail();
+            if ($pet->appointments()->whereNotIn('status', ['completed', 'cancelled'])->exists()
+                || $pet->appointments()->where('refund_status', 'pending')->exists()) {
+                throw ValidationException::withMessages(['pet' => 'Cần xử lý lịch hẹn và hoàn cọc trước khi xóa hồ sơ.']);
+            }
             $wasActive = $pet->is_active_pet;
             $pet->delete();
 
@@ -83,7 +88,7 @@ class PetController extends Controller
     public function updateProfile(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+().\s-]{8,20}$/'],
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^(?=(?:\D*\d){8,15}\D*$)[0-9+ .()-]+$/'],
             'address' => ['nullable', 'string', 'max:1000'],
         ], [
             'phone.regex' => 'Số điện thoại không đúng định dạng.',
