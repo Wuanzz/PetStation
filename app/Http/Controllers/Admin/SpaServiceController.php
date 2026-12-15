@@ -88,7 +88,12 @@ class SpaServiceController extends Controller
     public function destroy(SpaService $spaService): RedirectResponse
     {
         if ($spaService->appointments()->exists()) {
-            return back()->with('error', 'Không thể xóa gói Spa đã phát sinh lịch hẹn. Hãy chuyển gói sang ngừng hoạt động.');
+            DB::transaction(fn () => $spaService->update(['is_active' => false]));
+
+            return back()->with(
+                'warning',
+                'Gói Spa đã phát sinh lịch hẹn nên không thể xóa. PetStation đã chuyển gói sang “Ngừng hoạt động” để bảo toàn lịch sử.'
+            );
         }
         $image = $spaService->image;
         DB::transaction(fn () => $spaService->delete());
@@ -120,16 +125,22 @@ class SpaServiceController extends Controller
             'prices.*.max_weight_kg.required' => 'Vui lòng nhập cân nặng tối đa cho mọi khoảng.',
             'prices.*.price.required' => 'Vui lòng nhập giá cho mọi khoảng.',
         ]);
-        $ranges = collect($data['prices'])->sortBy('min_weight_kg')->values();
-        foreach ($ranges as $index => $range) {
+        $indexedRanges = collect($data['prices'])
+            ->map(fn ($range, $key) => ['key' => $key, 'range' => $range])
+            ->sortBy(fn ($item) => (float) $item['range']['min_weight_kg'])
+            ->values();
+
+        foreach ($indexedRanges as $index => $item) {
+            $range = $item['range'];
+            $key = $item['key'];
             if ((float) $range['min_weight_kg'] > (float) $range['max_weight_kg']) {
-                throw ValidationException::withMessages(["prices.{$index}.max_weight_kg" => 'Cân nặng tối đa phải lớn hơn hoặc bằng mức tối thiểu.']);
+                throw ValidationException::withMessages(["prices.{$key}.max_weight_kg" => 'Cân nặng tối đa phải lớn hơn hoặc bằng mức tối thiểu.']);
             }
-            if ($index > 0 && (float) $range['min_weight_kg'] <= (float) $ranges[$index - 1]['max_weight_kg']) {
-                throw ValidationException::withMessages(["prices.{$index}.min_weight_kg" => 'Các khoảng cân nặng không được chồng lấn.']);
+            if ($index > 0 && (float) $range['min_weight_kg'] <= (float) $indexedRanges[$index - 1]['range']['max_weight_kg']) {
+                throw ValidationException::withMessages(["prices.{$key}.min_weight_kg" => 'Các khoảng cân nặng không được chồng lấn.']);
             }
         }
-        $data['prices'] = $ranges->all();
+        $data['prices'] = $indexedRanges->pluck('range')->all();
 
         return $data;
     }

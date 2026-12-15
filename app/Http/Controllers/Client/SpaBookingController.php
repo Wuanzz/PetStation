@@ -71,7 +71,7 @@ class SpaBookingController extends Controller
             'price' => (float) $price->price,
             'formatted_price' => number_format((float) $price->price, 0, ',', '.').'₫',
             'deposit_amount' => round((float) $price->price * 0.3),
-            'slots' => $this->slotAvailability($date, $pet->id),
+            'slots' => $this->slotAvailability($date, $pet->id, (int) $service->duration_minutes),
         ]);
     }
 
@@ -107,17 +107,21 @@ class SpaBookingController extends Controller
                 throw ValidationException::withMessages(['time_slot' => 'Khung giờ này đã qua. Vui lòng chọn giờ khác.']);
             }
 
-            $holdingQuery = Appointment::whereDate('appointment_date', $data['appointment_date'])
-                ->where('time_slot', $data['time_slot'])
+            $holdingAppointments = Appointment::with('spaService:id,duration_minutes')
+                ->whereDate('appointment_date', $data['appointment_date'])
                 ->whereIn('status', self::HOLDING_STATUSES)
-                ->lockForUpdate();
+                ->lockForUpdate()
+                ->get();
 
-            if ((clone $holdingQuery)->count() >= $maxCapacity) {
-                throw ValidationException::withMessages(['time_slot' => 'Khung giờ vừa được đặt kín. Vui lòng chọn giờ khác.']);
+            $candidateEnd = $appointmentAt->copy()->addMinutes((int) $service->duration_minutes);
+            $occupancy = $this->evaluateSlotOccupancy($holdingAppointments, $appointmentAt, $candidateEnd, $pet->id);
+
+            if ($occupancy['same_pet']) {
+                throw ValidationException::withMessages(['time_slot' => 'Bé đã có lịch hẹn trong khung giờ này.']);
             }
 
-            if ((clone $holdingQuery)->where('pet_id', $pet->id)->exists()) {
-                throw ValidationException::withMessages(['time_slot' => 'Bé đã có lịch hẹn trong khung giờ này.']);
+            if ($occupancy['peak_concurrent'] >= $maxCapacity) {
+                throw ValidationException::withMessages(['time_slot' => 'Khung giờ vừa được đặt kín. Vui lòng chọn giờ khác.']);
             }
 
             $price = $this->priceFor($service->id, (float) $pet->weight_kg, true);
@@ -150,13 +154,15 @@ class SpaBookingController extends Controller
             ->where('booking_code', $bookingCode)
             ->firstOrFail();
 
-        $products = Product::with(['variants' => fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0)])
-            ->where('is_active', true)
-            ->whereHas('category', fn ($query) => $query->where('is_active', true))
-            ->where('care_tag', $appointment->spaService->related_care_tag)
-            ->whereHas('variants', fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0))
-            ->take(4)
-            ->get();
+        $products = $appointment->spaService?->related_care_tag
+            ? Product::with(['variants' => fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0)])
+                ->where('is_active', true)
+                ->whereHas('category', fn ($query) => $query->where('is_active', true))
+                ->where('care_tag', $appointment->spaService->related_care_tag)
+                ->whereHas('variants', fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0))
+                ->take(4)
+                ->get()
+            : collect();
 
         return view('client.spa.confirmation', compact('appointment', 'products'));
     }
@@ -205,40 +211,101 @@ class SpaBookingController extends Controller
 
     public function confirmVietQr(string $bookingCode): RedirectResponse
     {
-        $appointment = Appointment::query()
-            ->where('user_id', Auth::id())
-            ->where('booking_code', $bookingCode)
-            ->where('payment_method', 'vietqr')
-            ->firstOrFail();
+        DB::transaction(function () use ($bookingCode): void {
+            $appointment = Appointment::query()
+                ->where('user_id', Auth::id())
+                ->where('booking_code', $bookingCode)
+                ->where('payment_method', 'vietqr')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if (! $appointment->payment_claimed_at) {
-            $appointment->update(['payment_claimed_at' => now()]);
-            $appointment->paymentEvents()->create([
-                'actor_id' => Auth::id(),
-                'event_type' => 'customer_claimed_transfer',
-                'from_status' => $appointment->payment_status,
-                'to_status' => $appointment->payment_status,
-                'note' => 'Khách hàng báo đã chuyển khoản VietQR; chờ nhân viên đối soát.',
-            ]);
-        }
+            if ($appointment->status === 'cancelled') {
+                throw ValidationException::withMessages(['appointment' => 'Lịch hẹn đã bị hủy nên không thể báo chuyển khoản.']);
+            }
+
+            if ($appointment->payment_status !== 'unpaid') {
+                throw ValidationException::withMessages(['appointment' => 'Khoản thanh toán của lịch hẹn này đã được đối soát hoặc hoàn tất.']);
+            }
+
+            if (! $appointment->payment_claimed_at) {
+                $appointment->update(['payment_claimed_at' => now()]);
+                $appointment->paymentEvents()->create([
+                    'actor_id' => Auth::id(),
+                    'event_type' => 'customer_claimed_transfer',
+                    'from_status' => $appointment->payment_status,
+                    'to_status' => $appointment->payment_status,
+                    'note' => 'Khách hàng báo đã chuyển khoản VietQR; chờ nhân viên đối soát.',
+                ]);
+            }
+        });
 
         return back()->with('success', 'Đã ghi nhận thông báo chuyển khoản. Trạng thái đặt cọc chỉ được cập nhật sau khi nhân viên đối soát.');
     }
 
-    private function slotAvailability(Carbon $date, int $petId): array
+    private function slotAvailability(Carbon $date, int $petId, int $durationMinutes): array
     {
         $maxCapacity = max(1, User::where('role', 'staff')->where('is_active', true)->count());
-        $appointments = Appointment::whereDate('appointment_date', $date->format('Y-m-d'))
-            ->whereIn('status', self::HOLDING_STATUSES)->get(['time_slot', 'pet_id'])->groupBy('time_slot');
+        $appointments = Appointment::with('spaService:id,duration_minutes')
+            ->whereDate('appointment_date', $date->format('Y-m-d'))
+            ->whereIn('status', self::HOLDING_STATUSES)
+            ->get(['id', 'spa_service_id', 'appointment_date', 'time_slot', 'pet_id']);
 
-        return collect(self::TIME_SLOTS)->map(function (string $slot) use ($date, $petId, $appointments, $maxCapacity) {
-            $bookings = $appointments->get($slot, collect());
-            $past = $date->isToday() && Carbon::createFromFormat('Y-m-d H:i', $date->format('Y-m-d').' '.$slot)->lte(now());
-            $samePet = $bookings->contains('pet_id', $petId);
-            $full = $past || $samePet || $bookings->count() >= $maxCapacity;
+        return collect(self::TIME_SLOTS)->map(function (string $slot) use ($date, $petId, $durationMinutes, $appointments, $maxCapacity) {
+            $candidateStart = Carbon::createFromFormat('Y-m-d H:i', $date->format('Y-m-d').' '.$slot);
+            $candidateEnd = $candidateStart->copy()->addMinutes($durationMinutes);
+            $past = $date->isToday() && $candidateStart->lte(now());
 
-            return ['time' => $slot, 'full' => $full, 'past' => $past, 'same_pet' => $samePet, 'remaining' => max(0, $maxCapacity - $bookings->count())];
+            $occupancy = $this->evaluateSlotOccupancy($appointments, $candidateStart, $candidateEnd, $petId);
+            $remaining = max(0, $maxCapacity - $occupancy['peak_concurrent']);
+            $full = $past || $occupancy['same_pet'] || $remaining <= 0;
+
+            return ['time' => $slot, 'full' => $full, 'past' => $past, 'same_pet' => $occupancy['same_pet'], 'remaining' => $remaining];
         })->all();
+    }
+
+    /**
+     * Tính mức độ chiếm dụng sức chứa trên toàn bộ khoảng thời gian [candidateStart, candidateEnd)
+     * để ngăn đặt chồng lấn khi dịch vụ có thời lượng dài hơn khoảng cách giữa hai khung giờ.
+     */
+    private function evaluateSlotOccupancy($appointments, Carbon $candidateStart, Carbon $candidateEnd, int $petId): array
+    {
+        $intervals = $appointments->map(function (Appointment $appointment): array {
+            $start = Carbon::createFromFormat(
+                'Y-m-d H:i',
+                $appointment->appointment_date->format('Y-m-d').' '.substr($appointment->time_slot, 0, 5)
+            );
+            $duration = max(1, (int) ($appointment->spaService?->duration_minutes ?? 60));
+
+            return [
+                'pet_id' => $appointment->pet_id,
+                'start' => $start,
+                'end' => $start->copy()->addMinutes($duration),
+            ];
+        })->filter(fn (array $interval) => $candidateStart->lt($interval['end']) && $candidateEnd->gt($interval['start']));
+
+        $samePet = $intervals->contains(fn (array $interval) => (int) $interval['pet_id'] === $petId);
+
+        $samplePoints = collect([$candidateStart]);
+        foreach ($intervals as $interval) {
+            if ($interval['start']->gt($candidateStart) && $interval['start']->lt($candidateEnd)) {
+                $samplePoints->push($interval['start']);
+            }
+        }
+
+        $peakConcurrent = 0;
+        foreach ($samplePoints as $point) {
+            $activeAtPoint = $intervals->filter(
+                fn (array $interval) => $interval['start']->lte($point) && $interval['end']->gt($point)
+            )->count();
+            if ($activeAtPoint > $peakConcurrent) {
+                $peakConcurrent = $activeAtPoint;
+            }
+        }
+
+        return [
+            'same_pet' => $samePet,
+            'peak_concurrent' => $peakConcurrent,
+        ];
     }
 
     private function priceFor(int $serviceId, float $weight, bool $lock = false): SpaServicePrice

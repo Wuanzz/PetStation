@@ -80,9 +80,11 @@
 @auth
 <script>
 document.addEventListener('alpine:init', () => Alpine.data('spaBooking', (pet, service, day, oldSlot) => ({
-    petId: pet || '', serviceId: service || '', date: day || '', selectedSlot: oldSlot || '', slots: [], price: '', deposit: '', loading: false, submitting: false,
+    petId: pet || '', serviceId: service || '', date: day || '', selectedSlot: oldSlot || '', pendingOldSlot: oldSlot || '', slots: [], price: '', deposit: '', loading: false, submitting: false,
     init() { if (this.petId && this.serviceId && this.date) this.refresh() },
     async refresh() {
+        const restoreSlot = this.pendingOldSlot;
+        this.pendingOldSlot = '';
         this.selectedSlot = ''; this.slots = []; this.price = ''; this.deposit = '';
         if (!this.petId || !this.serviceId || !this.date) return;
         this.loading = true;
@@ -92,7 +94,7 @@ document.addEventListener('alpine:init', () => Alpine.data('spaBooking', (pet, s
             const data = await response.json();
             if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || 'Không thể kiểm tra lịch.');
             this.slots = data.slots; this.price = data.formatted_price; this.deposit = new Intl.NumberFormat('vi-VN').format(data.deposit_amount) + '₫';
-            if (oldSlot && this.slots.some(slot => slot.time === oldSlot && !slot.full)) this.selectedSlot = oldSlot;
+            if (restoreSlot && this.slots.some(slot => slot.time === restoreSlot && !slot.full)) this.selectedSlot = restoreSlot;
         } catch (error) { window.alert(error.message); } finally { this.loading = false; }
     }
 })))

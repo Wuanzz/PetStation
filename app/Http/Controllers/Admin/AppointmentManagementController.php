@@ -47,6 +47,9 @@ class AppointmentManagementController extends Controller
 
             $staffId = $data['staff_id'] ?? null;
             if ($staffId === null) {
+                if ($locked->status === 'in_progress') {
+                    throw ValidationException::withMessages(['staff_id' => 'Không thể bỏ phân công nhân viên khi lịch đang trong quá trình chăm sóc.']);
+                }
                 $locked->update(['staff_id' => null]);
                 return;
             }
