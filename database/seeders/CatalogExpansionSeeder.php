@@ -287,6 +287,7 @@ class CatalogExpansionSeeder extends Seeder
 
         $names = ['Nguyễn An Nhiên', 'Trần Gia Hân', 'Lê Nhật Minh', 'Phạm Tú Anh', 'Võ Hoàng Nam', 'Đỗ Khánh Linh'];
         $breeds = [['dog', 'Poodle'], ['cat', 'Mèo Anh lông ngắn'], ['dog', 'Corgi'], ['cat', 'Mèo Xiêm'], ['dog', 'Golden Retriever'], ['cat', 'Mèo mướp']];
+        $virtualTypes = ['poodle', 'anh_long_ngan', 'corgi', 'tai_cup', 'cho_co_vang', 'meo_muop'];
         $customers = [];
         $pets = [];
 
@@ -312,7 +313,7 @@ class CatalogExpansionSeeder extends Seeder
                     'age_months' => 10 + $index * 7,
                     'weight_kg' => [4.2, 5.8, 11.4, 3.9, 22.5, 6.1][$index],
                     'health_note' => 'Theo dõi sức khỏe định kỳ tại PetStation.',
-                    'virtual_pet_type' => $species === 'dog' ? 'corgi_dog' : 'british_shorthair_cat',
+                    'virtual_pet_type' => $virtualTypes[$index],
                     'is_active_pet' => true,
                 ]
             );

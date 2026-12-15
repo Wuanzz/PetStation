@@ -41,10 +41,10 @@ class Appointment extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    // Thú cưng sử dụng dịch vụ
+    // Thú cưng sử dụng dịch vụ (giữ thông tin kể cả khi hồ sơ đã được xóa mềm để bảo toàn lịch sử)
     public function pet()
     {
-        return $this->belongsTo(Pet::class);
+        return $this->belongsTo(Pet::class)->withTrashed();
     }
 
     // Gói dịch vụ Spa

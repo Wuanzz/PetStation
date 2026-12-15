@@ -40,7 +40,7 @@
                             <td class="whitespace-nowrap px-5 py-4 text-gray-600">
                                 {{ $pet->age_months !== null ? $pet->age_months . ' tháng' : '—' }} / {{ number_format((float) $pet->weight_kg, 2, ',', '.') }} kg
                             </td>
-                            <td class="px-5 py-4 text-xs text-gray-600">{{ config('pets.types.' . $pet->virtual_pet_type . '.name', $pet->virtual_pet_type) }}</td>
+                            <td class="px-5 py-4 text-xs text-gray-600">{{ config('pets.types.' . $pet->resolvedVirtualPetType() . '.name', $pet->virtual_pet_type) }}</td>
                             <td class="max-w-sm px-5 py-4">
                                 @if($pet->health_note)
                                     <div class="rounded-lg border border-red-200 bg-red-50 p-2.5 font-semibold text-red-700">⚠ {{ $pet->health_note }}</div>

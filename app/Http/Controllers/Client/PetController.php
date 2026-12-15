@@ -30,8 +30,9 @@ class PetController extends Controller
         $validated = $this->validatePet($request);
 
         DB::transaction(function () use ($request, $validated): void {
-            $hasPet = $request->user()->pets()->lockForUpdate()->exists();
-            $request->user()->pets()->create($validated + ['is_active_pet' => ! $hasPet]);
+            DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first();
+            $hasActivePet = $request->user()->pets()->where('is_active_pet', true)->lockForUpdate()->exists();
+            $request->user()->pets()->create($validated + ['is_active_pet' => ! $hasActivePet]);
         });
 
         return redirect()->route('my-pets.index')->with('success', 'Đã thêm hồ sơ thú cưng thành công.');
@@ -56,16 +57,44 @@ class PetController extends Controller
     {
         $pet = $this->ownedPet($request, $pet);
 
-        DB::transaction(function () use ($request, $pet): void {
-            $wasActive = $pet->is_active_pet;
-            $pet->delete();
+        $outcome = DB::transaction(function () use ($request, $pet): string {
+            DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first();
+            $lockedPet = $request->user()->pets()->whereKey($pet->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($lockedPet->appointments()->whereIn('status', ['pending', 'confirmed', 'in_progress'])->lockForUpdate()->exists()) {
+                return 'blocked_active_appointments';
+            }
+
+            $wasActive = (bool) $lockedPet->is_active_pet;
+            $hasHistory = $lockedPet->appointments()->lockForUpdate()->exists();
+
+            if ($hasHistory) {
+                $lockedPet->update(['is_active_pet' => false]);
+                $lockedPet->delete();
+            } else {
+                $lockedPet->forceDelete();
+            }
 
             if ($wasActive) {
                 $request->user()->pets()->oldest()->lockForUpdate()->first()?->update(['is_active_pet' => true]);
             }
+
+            return $hasHistory ? 'archived_with_history' : 'deleted';
         });
 
-        return redirect()->route('my-pets.index')->with('success', 'Đã xóa hồ sơ thú cưng.');
+        if ($outcome === 'blocked_active_appointments') {
+            return redirect()->route('my-pets.index')->with(
+                'warning',
+                'Bé đang có lịch hẹn Spa chưa hoàn tất nên chưa thể xóa hồ sơ. Vui lòng hủy hoặc hoàn tất lịch hẹn trước.'
+            );
+        }
+
+        return redirect()->route('my-pets.index')->with(
+            'success',
+            $outcome === 'archived_with_history'
+                ? 'Đã xóa hồ sơ thú cưng. Lịch sử lịch hẹn Spa của bé vẫn được bảo toàn.'
+                : 'Đã xóa hồ sơ thú cưng.'
+        );
     }
 
     public function activate(Request $request, Pet $pet): RedirectResponse
@@ -73,8 +102,10 @@ class PetController extends Controller
         $pet = $this->ownedPet($request, $pet);
 
         DB::transaction(function () use ($request, $pet): void {
-            $request->user()->pets()->lockForUpdate()->update(['is_active_pet' => false]);
-            $pet->update(['is_active_pet' => true]);
+            DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first();
+            $lockedPet = $request->user()->pets()->whereKey($pet->getKey())->lockForUpdate()->firstOrFail();
+            $request->user()->pets()->whereKeyNot($lockedPet->getKey())->lockForUpdate()->update(['is_active_pet' => false]);
+            $lockedPet->update(['is_active_pet' => true]);
         });
 
         return redirect()->route('my-pets.index')->with('success', "{$pet->name} đã trở thành bé đại diện trên màn hình.");
@@ -111,7 +142,7 @@ class PetController extends Controller
             'species' => ['required', Rule::in(['dog', 'cat'])],
             'breed' => ['nullable', 'string', 'max:100'],
             'age_months' => ['nullable', 'integer', 'min:0', 'max:600'],
-            'weight_kg' => ['required', 'numeric', 'gt:0', 'max:999.99'],
+            'weight_kg' => ['required', 'numeric', 'min:0.01', 'max:999.99'],
             'health_note' => ['nullable', 'string', 'max:2000'],
             'virtual_pet_type' => ['required', Rule::in(array_keys($types))],
         ], [
@@ -128,7 +159,7 @@ class PetController extends Controller
             'age_months.max' => 'Tuổi của bé không hợp lệ.',
             'weight_kg.required' => 'Vui lòng nhập cân nặng của bé.',
             'weight_kg.numeric' => 'Cân nặng phải là một số.',
-            'weight_kg.gt' => 'Cân nặng phải lớn hơn 0 kg.',
+            'weight_kg.min' => 'Cân nặng phải tối thiểu 0,01 kg.',
             'weight_kg.max' => 'Cân nặng không được vượt quá 999,99 kg.',
             'health_note.string' => 'Lưu ý sức khỏe phải là chuỗi ký tự hợp lệ.',
             'health_note.max' => 'Lưu ý sức khỏe không được vượt quá 2.000 ký tự.',

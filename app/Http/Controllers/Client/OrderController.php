@@ -7,6 +7,8 @@ use App\Models\Order;
 use App\Models\Review;
 use App\Services\OrderLifecycleService;
 use App\Services\VietQrService;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,6 +92,13 @@ class OrderController extends Controller
 
     public function review(Request $request, string $orderCode): RedirectResponse
     {
+        if ($request->has('comment') && is_string($request->input('comment'))) {
+            $cleaned = preg_replace('/[ \t\x{00A0}]+/u', ' ', $request->input('comment'));
+            $cleaned = preg_replace('/\R{3,}/u', "\n\n", (string) $cleaned);
+            $cleaned = trim((string) $cleaned);
+            $request->merge(['comment' => $cleaned === '' ? null : $cleaned]);
+        }
+
         $data = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'rating' => ['required', 'integer', 'between:1,5'],
@@ -97,43 +106,53 @@ class OrderController extends Controller
         ], [
             'product_id.required' => 'Không xác định được sản phẩm cần đánh giá.',
             'rating.required' => 'Vui lòng chọn số sao đánh giá.',
+            'rating.integer' => 'Điểm đánh giá phải là số nguyên từ 1 đến 5 sao.',
             'rating.between' => 'Điểm đánh giá phải từ 1 đến 5 sao.',
             'comment.min' => 'Nhận xét cần có ít nhất 10 ký tự.',
             'comment.max' => 'Nhận xét không được vượt quá 2.000 ký tự.',
         ]);
 
-        DB::transaction(function () use ($orderCode, $data) {
-            DB::table('users')->where('id', Auth::id())->lockForUpdate()->first();
+        try {
+            DB::transaction(function () use ($orderCode, $data) {
+                DB::table('users')->where('id', Auth::id())->lockForUpdate()->first();
 
-            $order = Order::query()
-                ->where('user_id', Auth::id())
-                ->where('order_code', $orderCode)
-                ->lockForUpdate()
-                ->firstOrFail();
+                $order = Order::query()
+                    ->where('user_id', Auth::id())
+                    ->where('order_code', $orderCode)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            if ($order->order_status !== 'completed') {
-                throw ValidationException::withMessages(['review' => 'Chỉ có thể đánh giá sản phẩm trong đơn đã hoàn thành.']);
-            }
+                if ($order->order_status !== 'completed') {
+                    throw ValidationException::withMessages(['review' => 'Chỉ có thể đánh giá sản phẩm trong đơn đã hoàn thành.']);
+                }
 
-            $purchased = $order->items()
-                ->whereHas('variant', fn ($query) => $query->where('product_id', $data['product_id']))
-                ->exists();
-            if (! $purchased) {
-                throw ValidationException::withMessages(['review' => 'Sản phẩm này không thuộc đơn hàng của bạn.']);
-            }
+                $purchased = $order->items()
+                    ->whereHas('variant', fn ($query) => $query->where('product_id', $data['product_id']))
+                    ->exists();
+                if (! $purchased) {
+                    throw ValidationException::withMessages(['review' => 'Sản phẩm này không thuộc đơn hàng của bạn.']);
+                }
 
-            if (Review::where('user_id', Auth::id())->where('product_id', $data['product_id'])->lockForUpdate()->exists()) {
+                if (Review::where('user_id', Auth::id())->where('product_id', $data['product_id'])->lockForUpdate()->exists()) {
+                    throw ValidationException::withMessages(['review' => 'Bạn đã đánh giá sản phẩm này trước đó.']);
+                }
+
+                Review::create([
+                    'user_id' => Auth::id(),
+                    'product_id' => $data['product_id'],
+                    'rating' => (int) $data['rating'],
+                    'comment' => $data['comment'] ?? null,
+                    'is_approved' => true,
+                ]);
+            }, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            throw ValidationException::withMessages(['review' => 'Bạn đã đánh giá sản phẩm này trước đó.']);
+        } catch (QueryException $exception) {
+            if ((string) $exception->getCode() === '23000') {
                 throw ValidationException::withMessages(['review' => 'Bạn đã đánh giá sản phẩm này trước đó.']);
             }
-
-            Review::create([
-                'user_id' => Auth::id(),
-                'product_id' => $data['product_id'],
-                'rating' => $data['rating'],
-                'comment' => $data['comment'] ?? null,
-                'is_approved' => true,
-            ]);
-        }, 3);
+            throw $exception;
+        }
 
         return back()->with('success', 'Cảm ơn bạn đã đánh giá sản phẩm.');
     }

@@ -59,7 +59,7 @@ class DatabaseSeeder extends Seeder
             'age_months' => 14,
             'weight_kg' => 11.5,
             'health_note' => 'Lông dày, hay rụng lông mùa hè',
-            'virtual_pet_type' => 'corgi_dog',
+            'virtual_pet_type' => 'corgi',
             'is_active_pet' => true,
         ]);
 

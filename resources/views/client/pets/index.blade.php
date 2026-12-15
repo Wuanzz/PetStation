@@ -48,7 +48,8 @@
         <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             @foreach($pets as $pet)
                 @php
-                    $type = config('pets.types.' . $pet->virtual_pet_type);
+                    $petType = $pet->resolvedVirtualPetType();
+                    $type = config('pets.types.' . $petType);
                 @endphp
                 <article class="relative overflow-hidden rounded-3xl border bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg {{ $pet->is_active_pet ? 'border-orange-400 ring-4 ring-orange-100' : 'border-stone-200' }}" x-data="{ action: 'happy', imageOk: true }">
                     <div class="h-2 bg-gradient-to-r {{ $pet->species === 'cat' ? 'from-amber-400 to-orange-500' : 'from-teal-500 to-orange-500' }}"></div>
@@ -59,7 +60,7 @@
                         <div class="mt-6 flex flex-col items-center gap-4 sm:flex-row sm:items-end">
                             <div class="shrink-0">
                             <div class="grid h-36 w-40 place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-orange-200 bg-amber-50 p-2 shadow-inner" style="background-image: radial-gradient(circle at 20% 25%, rgba(255,255,255,.9) 0 3px, transparent 4px), linear-gradient(to top, rgba(134,239,172,.45) 0 27%, rgba(255,251,235,.94) 27% 100%); background-size: 28px 28px, 100% 100%;">
-                                <img x-show="imageOk" :src="`{{ asset('images/pets/'.$pet->virtual_pet_type) }}/${action}.gif`" x-on:load="imageOk = true" x-on:error="imageOk = false" :alt="@js($pet->name) + ' · ' + action" class="h-full w-full object-contain">
+                                <img x-show="imageOk" :src="`{{ asset('images/pets/'.$petType) }}/${action}.gif`" x-on:load="imageOk = true" x-on:error="imageOk = false" :alt="@js($pet->name) + ' · ' + action" class="h-full w-full object-contain">
                                 <div x-show="!imageOk" x-cloak class="text-center">
                                     <span class="text-5xl">{{ $type['emoji'] ?? ($pet->species === 'cat' ? '🐱' : '🐶') }}</span>
                                     <p class="mt-1 text-[10px] font-bold text-orange-700">{{ $type['name'] ?? $pet->name }}</p>
@@ -112,7 +113,7 @@
                                 </form>
                             @endunless
                             <a href="{{ route('my-pets.edit', $pet) }}" class="rounded-xl border border-stone-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-stone-50">Chỉnh sửa</a>
-                            <form method="POST" action="{{ route('my-pets.destroy', $pet) }}" onsubmit="return confirm('Bạn chắc chắn muốn xóa hồ sơ của {{ addslashes($pet->name) }}?')">
+                            <form method="POST" action="{{ route('my-pets.destroy', $pet) }}" x-on:submit="if (!confirm(@js('Bạn chắc chắn muốn xóa hồ sơ của ' . $pet->name . '?'))) $event.preventDefault()">
                                 @csrf
                                 @method('DELETE')
                                 <button class="rounded-xl px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">Xóa</button>

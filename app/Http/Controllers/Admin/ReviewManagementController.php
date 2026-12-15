@@ -27,7 +27,7 @@ class ReviewManagementController extends Controller
                         ->orWhereHas('product', fn ($product) => $product->where('name', 'like', "%{$keyword}%"));
                 });
             })
-            ->when(array_key_exists('approved', $filters), fn ($query) => $query->where('is_approved', $filters['approved']))
+            ->when(($filters['approved'] ?? null) !== null, fn ($query) => $query->where('is_approved', (bool) $filters['approved']))
             ->latest()
             ->paginate(15)
             ->withQueryString();

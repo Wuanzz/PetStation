@@ -4,12 +4,8 @@
     $isGuest = ! $pet;
     $guest = config('pets.guest');
     $petName = $pet?->name ?? $guest['name'];
-    $petType = $pet?->virtual_pet_type ?? $guest['virtual_pet_type'];
+    $petType = $pet ? $pet->resolvedVirtualPetType() : $guest['virtual_pet_type'];
     $petSpecies = $pet?->species ?? $guest['species'];
-    if (! config("pets.types.{$petType}")) {
-        $petType = array_key_first(array_filter(config('pets.types'), fn ($type) => $type['species'] === $petSpecies))
-            ?? $guest['virtual_pet_type'];
-    }
     $type = config('pets.types.' . $petType, []);
     $emoji = $type['emoji'] ?? ($petSpecies === 'cat' ? '🐱' : '🐶');
     $messages = [];
