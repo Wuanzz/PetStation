@@ -60,7 +60,10 @@ class ShopController extends Controller
         }
 
         if (! empty($filters['category'])) {
-            $category = Category::with('children:id,parent_id')->find($filters['category']);
+            $category = Category::query()
+                ->where('is_active', true)
+                ->with(['children' => fn ($childQuery) => $childQuery->where('is_active', true)->select(['id', 'parent_id'])])
+                ->find($filters['category']);
             $categoryIds = $category ? $category->children->pluck('id')->push($category->id) : collect();
             $query->whereIn('category_id', $categoryIds);
         }
@@ -103,9 +106,13 @@ class ShopController extends Controller
 
         $products = $query->paginate(12)->withQueryString();
         $categories = Category::query()
-            ->with(['children' => fn ($query) => $query->where('is_active', true)->orderBy('name')])
+            ->with(['children' => fn ($query) => $query
+                ->where('is_active', true)
+                ->withActiveProductsCount()
+                ->orderBy('name')])
             ->whereNull('parent_id')
             ->where('is_active', true)
+            ->withActiveProductsCount()
             ->orderBy('name')
             ->get();
 

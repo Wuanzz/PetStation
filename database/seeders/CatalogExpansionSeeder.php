@@ -187,6 +187,19 @@ class CatalogExpansionSeeder extends Seeder
             $products[] = $product;
         }
 
+        $baseCategoryAssignments = [
+            'hat-dinh-duong-royal-canin-cho-cho' => 'hat-kho-cho-cho',
+            'pate-ca-ngu-ga-xe-cho-meo' => 'pate-sup-thuong',
+            'sua-tam-thao-moc-duong-long' => 'sua-tam-duong-long',
+        ];
+
+        foreach ($baseCategoryAssignments as $productSlug => $targetCategorySlug) {
+            if (isset($categories[$targetCategorySlug])) {
+                Product::where('slug', $productSlug)
+                    ->update(['category_id' => $categories[$targetCategorySlug]->id]);
+            }
+        }
+
         return $products;
     }
 
