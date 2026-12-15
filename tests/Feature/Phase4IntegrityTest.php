@@ -88,6 +88,37 @@ class Phase4IntegrityTest extends TestCase
         $this->assertStringContainsString('if (this.reducedMotion)', $html);
     }
 
+    public function test_virtual_pet_uses_minimize_button_and_persists_session_state(): void
+    {
+        $guestHtml = Blade::render('<x-virtual-pet />');
+
+        $this->assertStringContainsString('aria-label="Thu gọn thú cưng"', $guestHtml);
+        $this->assertStringContainsString('title="Thu gọn"', $guestHtml);
+        $this->assertStringNotContainsString('✕', $guestHtml);
+        $this->assertStringNotContainsString('>Thu gọn</button>', $guestHtml);
+        $this->assertStringContainsString('bottom-20 left-4', $guestHtml);
+        $this->assertStringContainsString('sm:bottom-5 sm:left-5', $guestHtml);
+        $this->assertStringContainsString('petstation_virtual_pet_state_', $guestHtml);
+        $this->assertStringContainsString('isMinimized', $guestHtml);
+        $this->assertStringContainsString('percentX', $guestHtml);
+        $this->assertStringContainsString('hasGreeted', $guestHtml);
+        $this->assertStringContainsString('sessionStorage', $guestHtml);
+        $this->assertStringContainsString('pagehide', $guestHtml);
+        $this->assertStringContainsString('beforeunload', $guestHtml);
+
+        $user = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        $pet = Pet::create([
+            'user_id' => $user->id, 'name' => 'Milo', 'species' => 'dog', 'breed' => 'Poodle',
+            'age_months' => 18, 'weight_kg' => 5, 'virtual_pet_type' => 'corgi_dog', 'is_active_pet' => true,
+        ]);
+
+        $authHtml = $this->actingAs($user)
+            ->blade('<x-virtual-pet :pet="$pet" />', ['pet' => $pet]);
+
+        $this->assertStringContainsString((string) $user->id, $authHtml);
+        $this->assertStringContainsString((string) $pet->id, $authHtml);
+    }
+
     public function test_cart_and_header_share_the_sanitized_quantity(): void
     {
         [$category, $product, $variant] = $this->catalog(stock: 3);
