@@ -90,14 +90,49 @@
     <x-virtual-pet :pet="$activePet" />
     <x-chat-widget />
 
-    <footer class="mt-20 bg-slate-900 pb-40 pt-14 text-sm text-slate-300 lg:pb-12">
-        <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
-            <div><a href="{{ route('home') }}" class="flex items-center gap-2 text-xl font-black text-white"><span class="grid h-10 w-10 place-items-center rounded-xl bg-orange-500">🐾</span> Pet<span class="-ml-2 text-orange-400">Station</span></a><p class="mt-4 leading-6 text-slate-400">Hệ sinh thái mua sắm và chăm sóc thú cưng tận tâm, đồng hành cùng mọi gia đình yêu boss.</p><p class="mt-4 font-semibold text-orange-300">Đường dây nóng: 1900 6868</p></div>
-            <div><h2 class="font-bold uppercase tracking-wider text-white">Liên kết nhanh</h2><div class="mt-4 grid gap-3"><a href="{{ route('home') }}" class="hover:text-orange-300">Trang chủ</a><a href="{{ route('shop.index') }}" class="hover:text-orange-300">Cửa hàng thú cưng</a><a href="{{ route('spa.index') }}" class="hover:text-teal-300">Dịch vụ Spa & tạo kiểu</a><a href="{{ route('my-pets.index') }}" class="hover:text-orange-300">Hồ sơ thú cưng</a></div></div>
-            <div><h2 class="font-bold uppercase tracking-wider text-white">Hỗ trợ khách hàng</h2><div class="mt-4 grid gap-3 text-slate-400"><span>Chính sách giao hàng</span><span>Đổi trả trong 7 ngày</span><span>Hướng dẫn thanh toán</span><span>Bảo mật thông tin</span></div></div>
-            <div><h2 class="font-bold uppercase tracking-wider text-white">Spa PetStation</h2><div class="mt-4 space-y-3 text-slate-400"><p>📍 123 Đường Yêu Thú Cưng, TP.HCM</p><p>✉ hello@petstation.vn</p><div class="rounded-xl border border-slate-700 bg-slate-800/70 p-3"><p class="font-bold text-teal-300">Giờ mở cửa</p><p class="mt-1">Thứ 2 – Chủ nhật: 08:00 – 21:00</p></div></div></div>
+    <footer class="mt-20 border-t border-slate-800/80 bg-slate-950 text-slate-400">
+        <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+            <div class="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
+                <div class="lg:col-span-4">
+                    <a href="{{ route('home') }}" class="inline-block text-lg font-semibold tracking-tight text-slate-100 transition-colors hover:text-white">PetStation</a>
+                    <p class="mt-4 max-w-sm text-sm leading-6 text-slate-400">Hệ thống cung cấp sản phẩm chăm sóc thú cưng chính hãng và dịch vụ Spa chuẩn quy trình tại TP. Hồ Chí Minh.</p>
+                    <p class="mt-4 text-xs leading-5 text-slate-500">Hỗ trợ thanh toán: Tiền mặt (COD) • Chuyển khoản VietQR • Cổng VNPay</p>
+                </div>
+
+                <div class="lg:col-span-2">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Khám phá</h2>
+                    <ul class="mt-4 space-y-3">
+                        <li><a href="{{ route('home') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Trang chủ</a></li>
+                        <li><a href="{{ route('shop.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Cửa hàng sản phẩm</a></li>
+                        <li><a href="{{ route('spa.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Dịch vụ Spa</a></li>
+                        <li><a href="{{ route('cart.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Giỏ hàng</a></li>
+                    </ul>
+                </div>
+
+                <div class="lg:col-span-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Tài khoản &amp; Tiện ích</h2>
+                    <ul class="mt-4 space-y-3">
+                        <li><a href="{{ route('my-pets.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Hồ sơ thú cưng</a></li>
+                        <li><a href="{{ route('my-orders.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Lịch sử đơn hàng</a></li>
+                        <li><a href="{{ route('my-appointments.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Lịch hẹn Spa của tôi</a></li>
+                    </ul>
+                </div>
+
+                <div class="lg:col-span-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Thông tin &amp; Hỗ trợ</h2>
+                    <ul class="mt-4 space-y-3 text-sm leading-6 text-slate-400">
+                        <li><span class="font-medium text-slate-300">Địa chỉ:</span> TP. Hồ Chí Minh, Việt Nam</li>
+                        <li><span class="font-medium text-slate-300">Giờ mở cửa:</span> 08:30 – 20:30 (Thứ 2 – Chủ nhật)</li>
+                        <li><span class="font-medium text-slate-300">Hỗ trợ:</span> Tư vấn trực tuyến 24/7 qua Trợ lý AI ngay trên website.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">
+                <p>© {{ date('Y') }} PetStation. Bảo lưu mọi quyền.</p>
+                <p>Chăm sóc tận tâm • Minh bạch &amp; An toàn</p>
+            </div>
         </div>
-        <div class="mx-auto mt-10 max-w-7xl border-t border-slate-800 px-4 pt-6 text-xs text-slate-500 sm:px-6 lg:px-8"><div class="flex flex-col justify-between gap-2 sm:flex-row"><p>© {{ date('Y') }} PetStation. Tất cả quyền được bảo lưu.</p><p>Thanh toán linh hoạt: COD · VietQR · VNPay</p></div></div>
     </footer>
     @stack('scripts')
 </body>
