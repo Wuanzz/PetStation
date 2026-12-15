@@ -43,7 +43,7 @@ class CartController extends Controller
         );
 
         $cart = session('cart', []);
-        $currentQuantity = (int) ($cart[$variant->id]['quantity'] ?? 0);
+        $currentQuantity = max(0, (int) (is_array($cart[$variant->id] ?? null) ? ($cart[$variant->id]['quantity'] ?? 0) : 0));
         $newQuantity = $currentQuantity + (int) $data['quantity'];
 
         if ($newQuantity > $variant->stock_quantity) {
@@ -83,6 +83,15 @@ class CartController extends Controller
             session(['cart' => $cart]);
 
             return back()->withErrors(['cart' => 'Biến thể sản phẩm không còn tồn tại và đã được xóa khỏi giỏ.']);
+        }
+
+        if ($variant->stock_quantity < 1) {
+            unset($cart[$variantId]);
+            session(['cart' => $cart]);
+
+            return back()->withErrors([
+                'cart' => 'Sản phẩm đã hết hàng và được xóa khỏi giỏ.',
+            ]);
         }
 
         if ((int) $data['quantity'] > $variant->stock_quantity) {
@@ -126,7 +135,12 @@ class CartController extends Controller
             return back()->withErrors(['code' => 'Mã giảm giá không tồn tại.']);
         }
 
-        $subtotal = $this->cartService->details()['subtotal'];
+        $details = $this->cartService->details();
+        if ($details['items']->isEmpty()) {
+            return back()->withErrors(['code' => 'Giỏ hàng đang trống, không thể áp dụng mã giảm giá.']);
+        }
+
+        $subtotal = $details['subtotal'];
         if ($error = $this->cartService->voucherError($voucher, $subtotal)) {
             return back()->withErrors(['code' => $error]);
         }

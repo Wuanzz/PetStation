@@ -17,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'is_active' => EnsureUserIsActive::class,
         ]);
+
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/vietqr',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

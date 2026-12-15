@@ -8,12 +8,12 @@ use Illuminate\Support\Collection;
 
 class CartService
 {
-    public function details(): array
+    public function details(bool $clearInvalidVoucher = true): array
     {
         $originalCart = session('cart', []);
-        $cart = collect($originalCart)
+        $cart = collect(is_array($originalCart) ? $originalCart : [])
             ->mapWithKeys(fn ($item, $variantId) => [
-                (int) $variantId => max(0, (int) ($item['quantity'] ?? 0)),
+                (int) $variantId => is_array($item) ? max(0, (int) ($item['quantity'] ?? 0)) : 0,
             ])
             ->filter();
 
@@ -49,7 +49,7 @@ class CartService
         $validCart = $items->mapWithKeys(fn ($item) => [
             $item->variant->id => ['quantity' => $item->quantity],
         ])->all();
-        $wasSanitized = $this->normalizedCart($originalCart) !== $validCart;
+        $wasSanitized = $this->normalizedCart(is_array($originalCart) ? $originalCart : []) !== $validCart;
 
         if ($wasSanitized) {
             session(['cart' => $validCart]);
@@ -63,7 +63,9 @@ class CartService
         $voucherError = $voucher ? $this->voucherError($voucher, $subtotal) : null;
 
         if ($voucherError) {
-            session()->forget('applied_voucher');
+            if ($clearInvalidVoucher) {
+                session()->forget('applied_voucher');
+            }
             $voucher = null;
         }
 
@@ -86,7 +88,7 @@ class CartService
     {
         return collect($cart)
             ->mapWithKeys(fn ($item, $variantId) => [
-                (int) $variantId => ['quantity' => max(0, (int) ($item['quantity'] ?? 0))],
+                (int) $variantId => ['quantity' => is_array($item) ? max(0, (int) ($item['quantity'] ?? 0)) : 0],
             ])
             ->filter(fn ($item) => $item['quantity'] > 0)
             ->all();
@@ -102,6 +104,10 @@ class CartService
 
     public function voucherError(Voucher $voucher, int $subtotal): ?string
     {
+        if ($voucher->starts_at && $voucher->starts_at->isFuture()) {
+            return 'Mã giảm giá chưa đến thời gian áp dụng.';
+        }
+
         if (! $voucher->expires_at || ! $voucher->expires_at->isFuture()) {
             return 'Mã giảm giá đã hết hạn.';
         }

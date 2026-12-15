@@ -24,7 +24,10 @@ class VoucherController extends Controller
             ->withCount('orders')
             ->when($filters['q'] ?? null, fn ($query, $keyword) => $query->where('code', 'like', "%{$keyword}%"))
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('discount_type', $type))
-            ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('expires_at', '>', now())->whereColumn('used_count', '<', 'usage_limit'))
+            ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query
+                ->where(fn ($nested) => $nested->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+                ->where('expires_at', '>', now())
+                ->whereColumn('used_count', '<', 'usage_limit'))
             ->when(($filters['status'] ?? null) === 'expired', fn ($query) => $query->where('expires_at', '<=', now()))
             ->when(($filters['status'] ?? null) === 'exhausted', fn ($query) => $query->whereColumn('used_count', '>=', 'usage_limit'))
             ->latest()
@@ -80,7 +83,8 @@ class VoucherController extends Controller
             'min_order_amount' => ['required', 'numeric', 'min:0'],
             'max_discount' => ['nullable', 'numeric', 'min:0'],
             'usage_limit' => ['required', 'integer', 'min:1'],
-            'expires_at' => ['required', 'date'],
+            'starts_at' => ['nullable', 'date'],
+            'expires_at' => ['required', 'date', ...($request->filled('starts_at') ? ['after:starts_at'] : [])],
         ], [
             'code.required' => 'Vui lòng nhập mã giảm giá.',
             'code.unique' => 'Mã giảm giá này đã tồn tại.',
@@ -91,8 +95,10 @@ class VoucherController extends Controller
             'max_discount.min' => 'Mức giảm tối đa không được âm.',
             'usage_limit.required' => 'Vui lòng nhập giới hạn lượt dùng.',
             'usage_limit.min' => 'Giới hạn lượt dùng phải từ 1 trở lên.',
+            'starts_at.date' => 'Thời điểm bắt đầu không hợp lệ.',
             'expires_at.required' => 'Vui lòng chọn thời điểm hết hạn.',
             'expires_at.date' => 'Thời điểm hết hạn không hợp lệ.',
+            'expires_at.after' => 'Thời điểm hết hạn phải sau thời điểm bắt đầu.',
         ]);
 
         if ($data['discount_type'] === 'percent' && (float) $data['discount_value'] > 100) {

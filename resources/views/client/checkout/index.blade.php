@@ -10,6 +10,8 @@
 
     <div class="mb-7"><p class="text-sm font-bold text-orange-600">THANH TOÁN AN TOÀN</p><h1 class="mt-1 text-3xl font-black text-slate-900">Hoàn tất đơn hàng</h1><p class="mt-1 text-sm text-stone-500">Kiểm tra thông tin và chọn cách thanh toán phù hợp.</p></div>
 
+    @if($voucherError)<div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><b>Mã ưu đãi không còn hợp lệ.</b> {{ $voucherError }} Mã đã được gỡ khỏi đơn hàng.</div>@endif
+
     <form action="{{ route('checkout.store') }}" method="POST" class="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_380px]" x-data="{ payment: @js(old('payment_method', 'cod')), submitting: false }" x-on:submit="if (submitting) { $event.preventDefault() } else { submitting = true }" :aria-busy="submitting">
         @csrf
         <div class="space-y-6">

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Voucher;
 use App\Services\CartService;
+use App\Services\VietQrService;
 use App\Services\VnpayPaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,8 @@ class CheckoutController extends Controller
 {
     public function __construct(
         private readonly CartService $cartService,
-        private readonly VnpayPaymentService $vnpay
+        private readonly VnpayPaymentService $vnpay,
+        private readonly VietQrService $vietQr
     )
     {
     }
@@ -61,7 +63,7 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $cart = $this->cartService->details()['cart'];
+        $cart = $this->cartService->details(clearInvalidVoucher: false)['cart'];
         if (empty($cart)) {
             return redirect()->route('cart.index')->withErrors(['cart' => 'Giỏ hàng đang trống.']);
         }
@@ -163,18 +165,9 @@ class CheckoutController extends Controller
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
-        $qrUrl = null;
-        if ($order->payment_method === 'vietqr') {
-            $qrUrl = sprintf(
-                'https://img.vietqr.io/image/%s-%s-compact2.png?%s',
-                rawurlencode((string) config('services.vietqr.bank_id')),
-                rawurlencode((string) config('services.vietqr.account_no')),
-                http_build_query([
-                    'amount' => (int) $order->total_amount,
-                    'addInfo' => $order->order_code,
-                ], '', '&', PHP_QUERY_RFC3986)
-            );
-        }
+        $qrUrl = $order->payment_method === 'vietqr'
+            ? $this->vietQr->imageUrl((float) $order->total_amount, $order->order_code)
+            : null;
 
         return view('client.checkout.complete', compact('order', 'qrUrl'));
     }
@@ -257,7 +250,7 @@ class CheckoutController extends Controller
             'vnp_ReturnUrl' => config('services.vnpay.return_url'),
             'vnp_IpAddr' => $request->ip() ?: '127.0.0.1',
             'vnp_CreateDate' => now()->format('YmdHis'),
-            'vnp_ExpireDate' => now()->addMinutes(15)->format('YmdHis'),
+            'vnp_ExpireDate' => ($order->payment_expires_at ?? now()->addMinutes((int) config('services.vnpay.timeout_minutes', 15)))->format('YmdHis'),
         ];
         ksort($params);
         $query = $this->vnpay->buildQuery($params);

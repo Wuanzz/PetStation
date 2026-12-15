@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\SpaService;
 use App\Models\SpaServicePrice;
 use App\Models\User;
+use App\Services\VietQrService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -147,12 +148,16 @@ class SpaBookingController extends Controller
             ->with('success', 'Đặt lịch Spa thành công. Mã lịch hẹn của bạn là '.$appointment->booking_code.'.');
     }
 
-    public function confirmation(string $bookingCode): View
+    public function confirmation(string $bookingCode, VietQrService $vietQr): View
     {
         $appointment = Appointment::with(['pet', 'spaService'])
             ->where('user_id', Auth::id())
             ->where('booking_code', $bookingCode)
             ->firstOrFail();
+
+        $qrUrl = $appointment->payment_method === 'vietqr'
+            ? $vietQr->imageUrl((float) $appointment->deposit_amount, $appointment->booking_code)
+            : null;
 
         $products = $appointment->spaService?->related_care_tag
             ? Product::with(['variants' => fn ($query) => $query->where('is_active', true)->where('stock_quantity', '>', 0)])
@@ -164,7 +169,7 @@ class SpaBookingController extends Controller
                 ->get()
             : collect();
 
-        return view('client.spa.confirmation', compact('appointment', 'products'));
+        return view('client.spa.confirmation', compact('appointment', 'products', 'qrUrl'));
     }
 
     public function appointments(Request $request): View
@@ -240,6 +245,22 @@ class SpaBookingController extends Controller
         });
 
         return back()->with('success', 'Đã ghi nhận thông báo chuyển khoản. Trạng thái đặt cọc chỉ được cập nhật sau khi nhân viên đối soát.');
+    }
+
+    public function paymentStatus(Appointment $appointment): JsonResponse
+    {
+        abort_unless($appointment->user_id === Auth::id(), 403);
+
+        return response()
+            ->json([
+                'booking_code' => $appointment->booking_code,
+                'payment_method' => $appointment->payment_method,
+                'payment_status' => $appointment->payment_status,
+                'status' => $appointment->status,
+                'is_paid' => in_array($appointment->payment_status, ['deposited', 'paid'], true),
+                'payment_claimed_at' => $appointment->payment_claimed_at?->toIso8601String(),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     private function slotAvailability(Carbon $date, int $petId, int $durationMinutes): array

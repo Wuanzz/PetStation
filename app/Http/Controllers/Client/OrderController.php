@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Review;
 use App\Services\OrderLifecycleService;
+use App\Services\VietQrService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +18,10 @@ use Illuminate\View\View;
 
 class OrderController extends Controller
 {
-    public function __construct(private readonly OrderLifecycleService $lifecycle)
+    public function __construct(
+        private readonly OrderLifecycleService $lifecycle,
+        private readonly VietQrService $vietQr
+    )
     {
     }
 
@@ -50,7 +55,7 @@ class OrderController extends Controller
             ->whereIn('product_id', $order->items->pluck('variant.product_id')->filter()->unique())
             ->pluck('product_id');
         $qrUrl = $order->payment_method === 'vietqr' && $order->payment_status === 'unpaid'
-            ? $this->vietQrUrl($order)
+            ? $this->vietQr->imageUrl((float) $order->total_amount, $order->order_code)
             : null;
 
         return view('client.orders.show', compact('order', 'reviewedProductIds', 'qrUrl'));
@@ -59,13 +64,28 @@ class OrderController extends Controller
     public function cancel(string $orderCode): RedirectResponse
     {
         $order = $this->ownedOrder($orderCode);
-        if ($order->order_status !== 'pending') {
+
+        if (! $this->lifecycle->cancelIfPending($order)) {
             return back()->with('error', 'Bạn chỉ có thể tự hủy đơn hàng đang chờ xác nhận.');
         }
 
-        $this->lifecycle->transition($order, 'cancelled');
-
         return redirect()->route('my-orders.show', $orderCode)->with('success', 'Đã hủy đơn hàng và hoàn lại tồn kho.');
+    }
+
+    public function paymentStatus(Order $order): JsonResponse
+    {
+        abort_unless($order->user_id === Auth::id(), 403);
+
+        return response()
+            ->json([
+                'order_code' => $order->order_code,
+                'payment_method' => $order->payment_method,
+                'payment_status' => $order->payment_status,
+                'order_status' => $order->order_status,
+                'is_paid' => $order->payment_status === 'paid',
+                'payment_claimed_at' => $order->payment_claimed_at?->toIso8601String(),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function review(Request $request, string $orderCode): RedirectResponse
@@ -125,15 +145,5 @@ class OrderController extends Controller
             ->where('user_id', Auth::id())
             ->where('order_code', $orderCode)
             ->firstOrFail();
-    }
-
-    private function vietQrUrl(Order $order): string
-    {
-        return sprintf(
-            'https://img.vietqr.io/image/%s-%s-compact2.png?%s',
-            rawurlencode((string) config('services.vietqr.bank_id')),
-            rawurlencode((string) config('services.vietqr.account_no')),
-            http_build_query(['amount' => (int) $order->total_amount, 'addInfo' => $order->order_code], '', '&', PHP_QUERY_RFC3986)
-        );
     }
 }

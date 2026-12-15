@@ -14,6 +14,7 @@ class Voucher extends Model
         'max_discount',
         'usage_limit',
         'used_count',
+        'starts_at',
         'expires_at',
     ];
 
@@ -25,6 +26,7 @@ class Voucher extends Model
             'max_discount' => 'decimal:0',
             'usage_limit' => 'integer',
             'used_count' => 'integer',
+            'starts_at' => 'datetime',
             'expires_at' => 'datetime',
         ];
     }
@@ -38,6 +40,8 @@ class Voucher extends Model
     // Kiểm tra mã giảm giá còn hiệu lực và còn lượt sử dụng hay không
     public function isValid(): bool
     {
-        return $this->used_count < $this->usage_limit && $this->expires_at->isFuture();
+        return (! $this->starts_at || ! $this->starts_at->isFuture())
+            && $this->used_count < $this->usage_limit
+            && $this->expires_at->isFuture();
     }
 }

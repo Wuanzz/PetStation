@@ -55,6 +55,29 @@ class OrderLifecycleService
         }, 3);
     }
 
+    public function cancelIfPending(Order $order): bool
+    {
+        return DB::transaction(function () use ($order): bool {
+            $lockedOrder = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($lockedOrder->order_status !== 'pending') {
+                return false;
+            }
+
+            $this->restoreInventory($lockedOrder);
+            $this->releaseVoucher($lockedOrder);
+
+            if ($lockedOrder->payment_status === 'paid') {
+                $lockedOrder->payment_status = 'refunded';
+            }
+
+            $lockedOrder->order_status = 'cancelled';
+            $lockedOrder->save();
+
+            return true;
+        }, 3);
+    }
+
     public function reconcileVietQr(Order $order): Order
     {
         return DB::transaction(function () use ($order) {

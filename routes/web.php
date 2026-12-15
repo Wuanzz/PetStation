@@ -19,6 +19,7 @@ use App\Http\Controllers\Client\CheckoutController;
 use App\Http\Controllers\Client\OrderController;
 use App\Http\Controllers\Client\SpaBookingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Webhook\VietQrWebhookController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +36,9 @@ Route::middleware('throttle:chat')->group(function () {
 Route::get('/payments/vnpay/ipn', [CheckoutController::class, 'vnpayIpn'])
     ->middleware('throttle:120,1')
     ->name('payments.vnpay.ipn');
+Route::post('/webhooks/vietqr', [VietQrWebhookController::class, 'handle'])
+    ->middleware('throttle:120,1')
+    ->name('webhooks.vietqr');
 
 Route::prefix('cart')->name('cart.')->group(function () {
     Route::get('/', [CartController::class, 'index'])->name('index');
@@ -109,10 +113,12 @@ Route::middleware(['auth', 'is_active'])->group(function () {
     Route::post('/spa/book', [SpaBookingController::class, 'store'])->name('spa.store');
     Route::get('/spa/confirmation/{bookingCode}', [SpaBookingController::class, 'confirmation'])->name('spa.confirmation');
     Route::post('/spa/confirmation/{bookingCode}/confirm-vietqr', [SpaBookingController::class, 'confirmVietQr'])->name('spa.vietqr.confirm');
+    Route::get('/spa/appointments/{appointment:booking_code}/payment-status', [SpaBookingController::class, 'paymentStatus'])->name('spa.appointments.payment-status');
     Route::get('/my-appointments', [SpaBookingController::class, 'appointments'])->name('my-appointments.index');
     Route::patch('/my-appointments/{bookingCode}/cancel', [SpaBookingController::class, 'cancel'])->name('my-appointments.cancel');
     Route::get('/my-orders', [OrderController::class, 'index'])->name('my-orders.index');
     Route::get('/my-orders/{orderCode}', [OrderController::class, 'show'])->name('my-orders.show');
+    Route::get('/orders/{order:order_code}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
     Route::patch('/my-orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('my-orders.cancel');
     Route::post('/my-orders/{orderCode}/reviews', [OrderController::class, 'review'])->name('my-orders.reviews.store');
 });

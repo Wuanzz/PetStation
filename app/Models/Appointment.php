@@ -19,6 +19,7 @@ class Appointment extends Model
         'payment_method',
         'payment_status',
         'payment_claimed_at',
+        'payment_transaction_ref',
         'refund_status',
         'refund_note',
         'status',

@@ -27,7 +27,8 @@ class VnpayPaymentService
                 return ['code' => '01', 'message' => 'Không tìm thấy đơn hàng', 'order' => null, 'successful' => false];
             }
 
-            if ((int) ($params['vnp_Amount'] ?? -1) !== (int) $order->total_amount * 100) {
+            $rawAmount = (string) ($params['vnp_Amount'] ?? '');
+            if ($rawAmount === '' || ! ctype_digit($rawAmount) || (int) $rawAmount !== (int) $order->total_amount * 100) {
                 return ['code' => '04', 'message' => 'Số tiền không hợp lệ', 'order' => $order, 'successful' => false];
             }
 

@@ -39,6 +39,9 @@ return [
         'bank_id' => env('VIETQR_BANK_ID', 'MB'),
         'account_no' => env('VIETQR_ACCOUNT_NO', '0123456789'),
         'account_name' => env('VIETQR_ACCOUNT_NAME', 'PETSTATION VIETNAM'),
+        'template' => env('VIETQR_TEMPLATE', 'compact2'),
+        'webhook_secret' => env('VIETQR_WEBHOOK_SECRET'),
+        'webhook_provider' => env('VIETQR_WEBHOOK_PROVIDER', 'sepay'),
     ],
 
     'vnpay' => [
