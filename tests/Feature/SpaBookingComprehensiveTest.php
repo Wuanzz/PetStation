@@ -306,6 +306,18 @@ class SpaBookingComprehensiveTest extends TestCase
             ->assertSee(route('my-pets.create'));
     }
 
+    public function test_spa_hero_journey_renders_three_steps_without_mascot_gif(): void
+    {
+        $this->get(route('spa.index'))
+            ->assertOk()
+            ->assertSee('Đón bé &amp; Thăm khám', false)
+            ->assertSee('Chăm sóc chuyên sâu', false)
+            ->assertSee('Thơm sạch rạng rỡ', false)
+            ->assertDontSee('images/pets/cho_co_vang/happy.gif', false)
+            ->assertDontSee('care-scene-float', false)
+            ->assertSee('virtualPetWidget', false);
+    }
+
     public function test_customer_cannot_book_with_other_users_pet_or_inactive_service(): void
     {
         $owner = User::factory()->create(['role' => 'customer', 'is_active' => true]);

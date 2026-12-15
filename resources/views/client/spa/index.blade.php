@@ -34,16 +34,10 @@
             <p class="sr-only">Hành trình trải nghiệm Spa gồm ba bước</p>
             <ol class="grid gap-3 sm:grid-cols-3">
                 @foreach([['01', 'Đón bé & Thăm khám', 'Lắng nghe thói quen và kiểm tra tình trạng ban đầu.'], ['02', 'Chăm sóc chuyên sâu', 'Điều chỉnh thao tác theo da lông và cảm xúc của bé.'], ['03', 'Thơm sạch rạng rỡ', 'Hoàn thiện nhẹ nhàng trước khi bé trở về nhà.']] as [$number, $title, $description])
-                    <li class="relative flex min-h-28 items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/35 p-4 {{ $loop->last ? 'pr-20 sm:pr-16 lg:pr-20' : '' }}">
+                    <li class="relative flex min-h-28 items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/35 p-4">
                         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ $loop->first ? 'bg-orange-500' : 'bg-teal-600' }} text-xs font-black text-white">{{ $number }}</span>
                         <span><strong class="block text-sm font-black text-white">{{ $title }}</strong><span class="mt-1 block text-xs leading-5 text-slate-300">{{ $description }}</span></span>
                         @if(!$loop->last)<span class="absolute -right-2 top-1/2 z-10 hidden -translate-y-1/2 text-xl text-teal-200 sm:block" aria-hidden="true">→</span>@endif
-                        @if($loop->last)
-                            <span class="absolute bottom-2 right-2" x-data="{ motionAllowed: false }" x-init="motionAllowed = window.matchMedia('(prefers-reduced-motion: no-preference)').matches">
-                                <span x-show="!motionAllowed" class="grid h-12 w-12 place-items-center rounded-full bg-amber-100 text-xl shadow-lg" aria-hidden="true">🐾</span>
-                                <img x-cloak x-show="motionAllowed" :src="motionAllowed ? '{{ asset('images/pets/cho_co_vang/happy.gif') }}' : null" alt="" width="128" height="128" class="care-scene-float h-16 w-16 drop-shadow-xl" aria-hidden="true">
-                            </span>
-                        @endif
                     </li>
                 @endforeach
             </ol>
