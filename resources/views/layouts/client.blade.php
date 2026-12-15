@@ -14,12 +14,6 @@
 <body class="flex min-h-screen flex-col bg-stone-50 font-sans text-slate-800 antialiased">
     @php $cartCount = app(\App\Services\CartService::class)->details()['count']; @endphp
 
-    <div class="bg-slate-900 px-4 py-2 text-center text-xs font-semibold tracking-wide text-white sm:text-sm">
-        <span class="text-orange-300">Miễn phí vận chuyển</span> cho đơn từ 399.000đ
-        <span class="mx-2 text-slate-500">•</span>
-        <span class="text-teal-300">Đặt lịch Spa trực tuyến</span> không lo chờ đợi
-    </div>
-
     <header x-data="{ mobileOpen: false, accountOpen: false }" x-on:click.outside="mobileOpen = false; accountOpen = false" x-on:keydown.escape.window="mobileOpen = false; accountOpen = false" class="sticky top-0 z-40 border-b border-white/70 bg-white/85 shadow-sm backdrop-blur-xl">
         <div class="mx-auto flex min-h-20 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2" aria-label="PetStation - Trang chủ">
