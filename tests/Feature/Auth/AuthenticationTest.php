@@ -14,7 +14,31 @@ class AuthenticationTest extends TestCase
     {
         $response = $this->get('/login');
 
-        $response->assertStatus(200);
+        $response->assertStatus(200)
+            ->assertDontSee('Tài khoản dùng thử')
+            ->assertDontSee('Chỉ môi trường local')
+            ->assertDontSee('customer@petstation.vn')
+            ->assertDontSee('staff1@petstation.vn')
+            ->assertDontSee('admin@petstation.vn');
+    }
+
+    public function test_login_screen_does_not_display_demo_accounts_in_local_environment(): void
+    {
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'local';
+
+        try {
+            $response = $this->get('/login');
+
+            $response->assertStatus(200)
+                ->assertDontSee('Tài khoản dùng thử')
+                ->assertDontSee('Chỉ môi trường local')
+                ->assertDontSee('customer@petstation.vn')
+                ->assertDontSee('staff1@petstation.vn')
+                ->assertDontSee('admin@petstation.vn');
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void

@@ -63,19 +63,5 @@
             Chưa có tài khoản?
             <a href="{{ route('register') }}" class="font-bold text-orange-600 hover:text-orange-700">Đăng ký miễn phí</a>
         </p>
-
-        @if (app()->environment('local'))
-            <div class="mt-6 rounded-2xl border border-dashed border-teal-300 bg-teal-50/70 p-4">
-                <div class="flex items-center justify-between gap-3">
-                    <p class="text-xs font-bold uppercase tracking-wider text-teal-800">Tài khoản dùng thử</p>
-                    <span class="rounded-full bg-white px-2 py-1 text-[10px] font-bold text-teal-700">Chỉ môi trường local</span>
-                </div>
-                <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
-                    @foreach ([['Khách hàng', 'customer@petstation.vn'], ['Nhân viên', 'staff1@petstation.vn'], ['Quản trị', 'admin@petstation.vn']] as [$role, $email])
-                        <button type="button" @click="$refs.email.value = '{{ $email }}'; $refs.password.value = '12345678'" class="rounded-xl border border-teal-100 bg-white px-2 py-2.5 font-semibold text-gray-700 transition hover:border-teal-400 hover:text-teal-700" title="Điền {{ $email }}">{{ $role }}</button>
-                    @endforeach
-                </div>
-            </div>
-        @endif
     </div>
 </x-guest-layout>
