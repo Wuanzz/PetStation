@@ -22,7 +22,7 @@ class VoucherController extends Controller
         ]);
         $vouchers = Voucher::query()
             ->withCount('orders')
-            ->when($filters['q'] ?? null, fn ($query, $keyword) => $query->where('code', 'like', "%{$keyword}%"))
+            ->when($filters['q'] ?? null, fn ($query, $keyword) => $query->whereLike('code', "%{$keyword}%"))
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('discount_type', $type))
             ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query
                 ->where(fn ($nested) => $nested->whereNull('starts_at')->orWhere('starts_at', '<=', now()))

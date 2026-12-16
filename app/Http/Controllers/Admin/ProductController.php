@@ -27,8 +27,8 @@ class ProductController extends Controller
             ->withCount('variants')
             ->withSum('variants as total_stock', 'stock_quantity')
             ->when($filters['q'] ?? null, fn ($query, $keyword) => $query->where(fn ($query) => $query
-                ->where('name', 'like', "%{$keyword}%")
-                ->orWhere('slug', 'like', "%{$keyword}%")))
+                ->whereLike('name', "%{$keyword}%")
+                ->orWhereLike('slug', "%{$keyword}%")))
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category_id', $category))
             ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('is_active', true))
             ->when(($filters['status'] ?? null) === 'inactive', fn ($query) => $query->where('is_active', false))

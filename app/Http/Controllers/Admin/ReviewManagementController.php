@@ -22,9 +22,9 @@ class ReviewManagementController extends Controller
             ->with(['user', 'product'])
             ->when($filters['q'] ?? null, function ($query, $keyword) {
                 $query->where(function ($nested) use ($keyword) {
-                    $nested->where('comment', 'like', "%{$keyword}%")
-                        ->orWhereHas('user', fn ($user) => $user->where('name', 'like', "%{$keyword}%"))
-                        ->orWhereHas('product', fn ($product) => $product->where('name', 'like', "%{$keyword}%"));
+                    $nested->whereLike('comment', "%{$keyword}%")
+                        ->orWhereHas('user', fn ($user) => $user->whereLike('name', "%{$keyword}%"))
+                        ->orWhereHas('product', fn ($product) => $product->whereLike('name', "%{$keyword}%"));
                 });
             })
             ->when(($filters['approved'] ?? null) !== null, fn ($query) => $query->where('is_approved', (bool) $filters['approved']))

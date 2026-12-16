@@ -20,9 +20,9 @@ class UserController extends Controller
             ->withCount('pets')
             ->when($keyword !== '', function ($query) use ($keyword): void {
                 $query->where(function ($query) use ($keyword): void {
-                    $query->where('name', 'like', "%{$keyword}%")
-                        ->orWhere('email', 'like', "%{$keyword}%")
-                        ->orWhere('phone', 'like', "%{$keyword}%");
+                    $query->whereLike('name', "%{$keyword}%")
+                        ->orWhereLike('email', "%{$keyword}%")
+                        ->orWhereLike('phone', "%{$keyword}%");
                 });
             })
             ->when(in_array($role, ['customer', 'staff', 'admin'], true), fn ($query) => $query->where('role', $role))

@@ -50,7 +50,7 @@ return new class extends Migration
         DB::table('reviews')
             ->select('user_id', 'product_id', DB::raw('MIN(id) as keep_id'), DB::raw('COUNT(*) as aggregate'))
             ->groupBy('user_id', 'product_id')
-            ->having('aggregate', '>', 1)
+            ->havingRaw('COUNT(*) > 1')
             ->get()
             ->each(function ($duplicate): void {
                 $duplicates = DB::table('reviews')

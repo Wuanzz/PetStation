@@ -16,7 +16,7 @@ class HomeController extends Controller
         $categories = Category::query()
             ->where('is_active', true)
             ->withActiveProductsCount()
-            ->orderByRaw('parent_id IS NOT NULL')
+            ->orderByRaw('CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('name')
             ->limit(8)
             ->get();

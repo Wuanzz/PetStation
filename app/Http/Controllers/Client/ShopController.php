@@ -54,8 +54,8 @@ class ShopController extends Controller
         if (! empty($filters['q'])) {
             $keyword = trim($filters['q']);
             $query->where(function (Builder $query) use ($keyword) {
-                $query->where('name', 'like', "%{$keyword}%")
-                    ->orWhere('description', 'like', "%{$keyword}%");
+                $query->whereLike('name', "%{$keyword}%")
+                    ->orWhereLike('description', "%{$keyword}%");
             });
         }
 
@@ -96,7 +96,7 @@ class ShopController extends Controller
             $query->orderByRaw("CASE WHEN care_tag = 'hair_care' THEN 0 ELSE 1 END");
         }
 
-        $minimumPrice = '(SELECT MIN(COALESCE(product_variants.sale_price, product_variants.price)) FROM product_variants WHERE product_variants.product_id = products.id AND product_variants.is_active = 1)';
+        $minimumPrice = '(SELECT MIN(COALESCE(product_variants.sale_price, product_variants.price)) FROM product_variants WHERE product_variants.product_id = products.id AND product_variants.is_active = true)';
         match ($filters['sort'] ?? 'newest') {
             'price_asc' => $query->orderByRaw("{$minimumPrice} ASC"),
             'price_desc' => $query->orderByRaw("{$minimumPrice} DESC"),

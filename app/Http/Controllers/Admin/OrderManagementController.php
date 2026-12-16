@@ -33,11 +33,11 @@ class OrderManagementController extends Controller
             ->when($filters['q'] ?? null, function ($query, $keyword) {
                 $keyword = trim($keyword);
                 $query->where(function ($nested) use ($keyword) {
-                    $nested->where('order_code', 'like', "%{$keyword}%")
-                        ->orWhere('receiver_name', 'like', "%{$keyword}%")
-                        ->orWhere('receiver_phone', 'like', "%{$keyword}%")
-                        ->orWhereHas('user', fn ($user) => $user->where('name', 'like', "%{$keyword}%")
-                            ->orWhere('phone', 'like', "%{$keyword}%"));
+                    $nested->whereLike('order_code', "%{$keyword}%")
+                        ->orWhereLike('receiver_name', "%{$keyword}%")
+                        ->orWhereLike('receiver_phone', "%{$keyword}%")
+                        ->orWhereHas('user', fn ($user) => $user->whereLike('name', "%{$keyword}%")
+                            ->orWhereLike('phone', "%{$keyword}%"));
                 });
             })
             ->when($filters['order_status'] ?? null, fn ($query, $status) => $query->where('order_status', $status))

@@ -67,10 +67,10 @@ class ChatContextBuilder
             $query->where(function ($query) use ($keywords): void {
                 foreach ($keywords as $keyword) {
                     $like = '%'.addcslashes($keyword, '%_\\').'%';
-                    $query->orWhere('name', 'like', $like)
-                        ->orWhere('description', 'like', $like)
-                        ->orWhere('target_species', 'like', $like)
-                        ->orWhere('care_tag', 'like', $like);
+                    $query->orWhereLike('name', $like)
+                        ->orWhereLike('description', $like)
+                        ->orWhereLike('target_species', $like)
+                        ->orWhereLike('care_tag', $like);
                 }
             });
         }

@@ -17,11 +17,11 @@ class PetManagementController extends Controller
             ->with('user:id,name,phone,email')
             ->when($keyword !== '', function ($query) use ($keyword): void {
                 $query->where(function ($query) use ($keyword): void {
-                    $query->where('name', 'like', "%{$keyword}%")
-                        ->orWhere('breed', 'like', "%{$keyword}%")
+                    $query->whereLike('name', "%{$keyword}%")
+                        ->orWhereLike('breed', "%{$keyword}%")
                         ->orWhereHas('user', function ($query) use ($keyword): void {
-                            $query->where('name', 'like', "%{$keyword}%")
-                                ->orWhere('phone', 'like', "%{$keyword}%");
+                            $query->whereLike('name', "%{$keyword}%")
+                                ->orWhereLike('phone', "%{$keyword}%");
                         });
                 });
             })

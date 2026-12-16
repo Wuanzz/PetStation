@@ -148,7 +148,7 @@ class OrderController extends Controller
         } catch (UniqueConstraintViolationException $exception) {
             throw ValidationException::withMessages(['review' => 'Bạn đã đánh giá sản phẩm này trước đó.']);
         } catch (QueryException $exception) {
-            if ((string) $exception->getCode() === '23000') {
+            if (in_array((string) $exception->getCode(), ['23000', '23505'], true)) {
                 throw ValidationException::withMessages(['review' => 'Bạn đã đánh giá sản phẩm này trước đó.']);
             }
             throw $exception;

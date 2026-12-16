@@ -24,15 +24,15 @@ class CategoryController extends Controller
             ->withCount(['children', 'products'])
             ->when($filters['q'] ?? null, function ($query, $keyword) {
                 $query->where(fn ($nested) => $nested
-                    ->where('name', 'like', "%{$keyword}%")
-                    ->orWhere('slug', 'like', "%{$keyword}%"));
+                    ->whereLike('name', "%{$keyword}%")
+                    ->orWhereLike('slug', "%{$keyword}%"));
             })
             ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('is_active', true))
             ->when(($filters['status'] ?? null) === 'inactive', fn ($query) => $query->where('is_active', false))
             ->when(($filters['level'] ?? null) === 'parent', fn ($query) => $query->whereNull('parent_id'))
             ->when(($filters['level'] ?? null) === 'child', fn ($query) => $query->whereNotNull('parent_id'))
             ->orderByRaw('CASE WHEN parent_id IS NULL THEN id ELSE parent_id END')
-            ->orderByRaw('parent_id IS NOT NULL')
+            ->orderByRaw('CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('name')
             ->paginate(20)
             ->withQueryString();

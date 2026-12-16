@@ -23,8 +23,8 @@ class SpaServiceController extends Controller
         $services = SpaService::query()
             ->withCount(['prices', 'appointments'])
             ->when($filters['q'] ?? null, fn ($query, $keyword) => $query
-                ->where(fn ($nested) => $nested->where('name', 'like', "%{$keyword}%")
-                    ->orWhere('slug', 'like', "%{$keyword}%")))
+                ->where(fn ($nested) => $nested->whereLike('name', "%{$keyword}%")
+                    ->orWhereLike('slug', "%{$keyword}%")))
             ->when(($filters['status'] ?? null) === 'active', fn ($query) => $query->where('is_active', true))
             ->when(($filters['status'] ?? null) === 'inactive', fn ($query) => $query->where('is_active', false))
             ->orderBy('name')
