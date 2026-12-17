@@ -96,6 +96,8 @@ class Phase4IntegrityTest extends TestCase
         $this->assertStringContainsString('title="Thu gọn"', $guestHtml);
         $this->assertStringNotContainsString('✕', $guestHtml);
         $this->assertStringNotContainsString('>Thu gọn</button>', $guestHtml);
+        $this->assertStringNotContainsString('absolute -top-1 right-1', $guestHtml);
+        $this->assertStringContainsString('(bubble || isMinimized) ? \'lg:hidden\' : \'\'', $guestHtml);
         $this->assertStringContainsString('bottom-20 left-4', $guestHtml);
         $this->assertStringContainsString('sm:bottom-5 sm:left-5', $guestHtml);
         $this->assertStringContainsString('petstation_virtual_pet_state_', $guestHtml);

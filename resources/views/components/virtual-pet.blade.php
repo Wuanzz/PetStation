@@ -125,17 +125,6 @@
             </div>
         </div>
 
-        <button type="button"
-                x-on:click="minimize()"
-                :class="bubble ? 'lg:hidden' : ''"
-                aria-label="Thu gọn thú cưng"
-                title="Thu gọn"
-                class="pointer-events-auto absolute -top-1 right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-orange-200 bg-white/95 text-slate-600 shadow-sm transition hover:bg-orange-50 hover:text-orange-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" aria-hidden="true">
-                <path d="M5 12h14"/>
-            </svg>
-        </button>
-
         <button type="button" x-on:click="makeHappy()" class="pointer-events-auto group block w-full cursor-pointer text-center" :title="`Vuốt ve ${name}`">
             <div :class="direction < 0 ? '-scale-x-100' : ''" class="relative mx-auto h-20 w-28 transition-transform sm:h-24 sm:w-32">
                 <template x-for="petState in states" :key="petState">
@@ -150,8 +139,26 @@
                     </div>
                 </template>
             </div>
-            <span class="inline-block max-w-32 truncate rounded-full bg-orange-600 px-3 py-0.5 text-[10px] font-bold text-white shadow" x-text="`${name} · ${stateLabels[state]}`"></span>
         </button>
+
+        <div class="pointer-events-auto mt-0.5 flex max-w-full items-center justify-center gap-1">
+            <button type="button"
+                    x-on:click="makeHappy()"
+                    :title="`Vuốt ve ${name}`"
+                    class="min-w-0 truncate rounded-full bg-orange-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow transition hover:bg-orange-700">
+                <span x-text="`${name} · ${stateLabels[state]}`"></span>
+            </button>
+            <button type="button"
+                    x-on:click="minimize()"
+                    :class="(bubble || isMinimized) ? 'lg:hidden' : ''"
+                    aria-label="Thu gọn thú cưng"
+                    title="Thu gọn"
+                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-white/95 text-slate-600 shadow-sm transition hover:bg-orange-50 hover:text-orange-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" aria-hidden="true">
+                    <path d="M5 12h14"/>
+                </svg>
+            </button>
+        </div>
     </div>
 </div>
 
@@ -276,6 +283,9 @@
 
             keepInViewport() {
                 this.posX = Math.min(Math.max(this.minPosition(), this.posX), this.maxPosition());
+                if (window.innerWidth < 1024) {
+                    this.bubble = false;
+                }
                 if (this.initialized) {
                     this.saveState(false);
                 }
