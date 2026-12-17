@@ -97,7 +97,13 @@ class Phase4IntegrityTest extends TestCase
         $this->assertStringNotContainsString('✕', $guestHtml);
         $this->assertStringNotContainsString('>Thu gọn</button>', $guestHtml);
         $this->assertStringNotContainsString('absolute -top-1 right-1', $guestHtml);
-        $this->assertStringContainsString('(bubble || isMinimized) ? \'lg:hidden\' : \'\'', $guestHtml);
+        $this->assertSame(1, substr_count($guestHtml, 'aria-label="Thu gọn thú cưng"'));
+        $this->assertSame(1, substr_count($guestHtml, 'x-on:click="minimize()"'));
+        $this->assertStringNotContainsString('x-show="!isMinimized && !bubble"', $guestHtml);
+        $this->assertStringNotContainsString('lg:hidden', $guestHtml);
+        $this->assertStringContainsString('petstation_virtual_pet_state_${this.userId}_${this.petId}', $guestHtml);
+        $this->assertStringContainsString('\u0022userId\u0022:\u0022guest\u0022', $guestHtml);
+        $this->assertStringContainsString('\u0022petId\u0022:\u0022guest\u0022', $guestHtml);
         $this->assertStringContainsString('bottom-20 left-4', $guestHtml);
         $this->assertStringContainsString('sm:bottom-5 sm:left-5', $guestHtml);
         $this->assertStringContainsString('petstation_virtual_pet_state_', $guestHtml);
@@ -117,8 +123,8 @@ class Phase4IntegrityTest extends TestCase
         $authHtml = $this->actingAs($user)
             ->blade('<x-virtual-pet :pet="$pet" />', ['pet' => $pet]);
 
-        $this->assertStringContainsString((string) $user->id, $authHtml);
-        $this->assertStringContainsString((string) $pet->id, $authHtml);
+        $this->assertStringContainsString('\u0022userId\u0022:\u0022' . $user->id . '\u0022', $authHtml);
+        $this->assertStringContainsString('\u0022petId\u0022:\u0022' . $pet->id . '\u0022', $authHtml);
     }
 
     public function test_cart_and_header_share_the_sanitized_quantity(): void

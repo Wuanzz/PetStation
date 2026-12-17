@@ -141,22 +141,12 @@
             </div>
         </button>
 
-        <div class="pointer-events-auto mt-0.5 flex max-w-full items-center justify-center gap-1">
+        <div class="pointer-events-auto mt-0.5 flex max-w-full justify-center">
             <button type="button"
                     x-on:click="makeHappy()"
                     :title="`Vuốt ve ${name}`"
-                    class="min-w-0 truncate rounded-full bg-orange-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow transition hover:bg-orange-700">
+                    class="max-w-full truncate rounded-full bg-orange-600 px-3 py-0.5 text-[10px] font-bold text-white shadow transition hover:bg-orange-700">
                 <span x-text="`${name} · ${stateLabels[state]}`"></span>
-            </button>
-            <button type="button"
-                    x-on:click="minimize()"
-                    :class="(bubble || isMinimized) ? 'lg:hidden' : ''"
-                    aria-label="Thu gọn thú cưng"
-                    title="Thu gọn"
-                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-white/95 text-slate-600 shadow-sm transition hover:bg-orange-50 hover:text-orange-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" aria-hidden="true">
-                    <path d="M5 12h14"/>
-                </svg>
             </button>
         </div>
     </div>
@@ -196,23 +186,23 @@
 
             init() {
                 if (this.initialized) return;
-                this.initialized = true;
 
                 const restored = this.restoreState();
-                this.keepInViewport();
+                this.keepInViewport(false);
 
                 if (this.reducedMotion) {
                     this.bubble = false;
                     if (this.state === 'walking' || this.state === 'happy') {
                         this.state = 'idle';
                     }
+                    this.initialized = true;
                     this.bindPersistenceEvents();
                     this.saveState(true);
                     return;
                 }
 
                 if (!restored) {
-                    this.bubble = window.innerWidth >= 1024;
+                    this.bubble = this.isDesktop();
                     this.messageIndex = 0;
                     this.message = this.messages[0] ?? '';
                     if (this.bubble) {
@@ -228,7 +218,7 @@
                             this.message = this.messages[nextIdx] ?? this.message;
                         }
                     } else {
-                        this.bubble = window.innerWidth >= 1024 && !this.isMinimized;
+                        this.bubble = this.isDesktop() && !this.isMinimized && this.state !== 'sleeping';
                         if (this.bubble) {
                             this.hasGreeted = true;
                         }
@@ -238,6 +228,8 @@
                         this.resumeStateTimer();
                     }
                 }
+
+                this.initialized = true;
 
                 this.movementTimer = setInterval(() => {
                     if (this.isMinimized || this.state !== 'walking') return;
@@ -281,12 +273,16 @@
                 return Math.min(1, Math.max(0, (this.posX - minX) / span));
             },
 
-            keepInViewport() {
+            isDesktop() {
+                return window.matchMedia('(min-width: 1024px)').matches;
+            },
+
+            keepInViewport(shouldSave = true) {
                 this.posX = Math.min(Math.max(this.minPosition(), this.posX), this.maxPosition());
-                if (window.innerWidth < 1024) {
+                if (!this.isDesktop()) {
                     this.bubble = false;
                 }
-                if (this.initialized) {
+                if (shouldSave && this.initialized) {
                     this.saveState(false);
                 }
             },
@@ -470,7 +466,7 @@
                 this.manualSleep = false;
                 this.state = 'idle';
                 this.message = `${this.name} thức dậy rồi nè!`;
-                this.bubble = window.innerWidth >= 1024;
+                this.bubble = this.isDesktop();
                 if (this.bubble) this.hasGreeted = true;
                 this.scheduleWalk();
                 this.saveState(true);
@@ -506,7 +502,7 @@
                 this.manualSleep = false;
                 this.state = 'happy';
                 this.message = `${this.name} thích lắm! Cảm ơn bạn nha 💛`;
-                this.bubble = window.innerWidth >= 1024;
+                this.bubble = this.isDesktop();
                 if (this.bubble) this.hasGreeted = true;
                 this.stateEndsAt = Date.now() + 3000;
                 this.stateTimer = setTimeout(() => {
@@ -524,13 +520,13 @@
                 this.manualSleep = isUserAction;
                 this.state = 'sleeping';
                 this.message = `${this.name} ngủ ngon nhé... zzz`;
-                this.bubble = isUserAction && window.innerWidth >= 1024;
+                this.bubble = isUserAction && this.isDesktop();
                 if (isUserAction) this.lastActivity = Date.now() - 45000;
                 this.saveState(true);
             },
 
             nextMessage() {
-                if (window.innerWidth < 1024 || this.isMinimized || this.state === 'sleeping' || !this.messages.length) return;
+                if (!this.isDesktop() || this.isMinimized || this.state === 'sleeping' || !this.messages.length) return;
                 const nextIdx = this.hasGreeted && this.messages.length > 1
                     ? this.nextNonGreetingIndex(this.messageIndex)
                     : (this.messageIndex + 1) % this.messages.length;
