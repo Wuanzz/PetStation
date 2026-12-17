@@ -1,7 +1,11 @@
-@props(['alt', 'type', 'theme'])
+@props(['alt', 'type', 'theme', 'showCaption' => true])
+
+@php
+    $showCaption = filter_var($showCaption, FILTER_VALIDATE_BOOLEAN);
+@endphp
 
 <div
-    class="flex h-full min-h-36 w-full flex-col items-center justify-center gap-3 p-5 text-center"
+    class="flex h-full min-h-0 w-full flex-col items-center justify-center gap-3 p-4 text-center sm:p-5"
     role="img"
     aria-label="{{ $alt }}"
 >
@@ -24,10 +28,12 @@
         </svg>
     @endif
 
-    <div class="max-w-full">
-        <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ring-1 {{ $theme['badge'] }}">
-            {{ $theme['label'] }}
-        </span>
-        <p class="mt-2 line-clamp-2 text-sm font-semibold leading-snug text-stone-700">{{ $alt }}</p>
-    </div>
+    @if ($showCaption)
+        <div class="max-w-full">
+            <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ring-1 {{ $theme['badge'] }}">
+                {{ $theme['label'] }}
+            </span>
+            <p class="mt-2 line-clamp-2 text-sm font-semibold leading-snug text-stone-700">{{ $alt }}</p>
+        </div>
+    @endif
 </div>

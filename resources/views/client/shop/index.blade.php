@@ -19,22 +19,29 @@
         'min_price' => isset($filters['min_price']) ? 'Từ '.number_format((float) $filters['min_price'], 0, ',', '.').'₫' : null,
         'max_price' => isset($filters['max_price']) ? 'Đến '.number_format((float) $filters['max_price'], 0, ',', '.').'₫' : null,
     ])->filter();
-    $bannerProduct = $products->first(fn ($product) => filled($product->thumbnail));
+    $bannerProduct = $bannerProduct ?? $products->first(fn ($product) => \App\Support\PublicMedia::exists($product->thumbnail)) ?? $products->first();
 @endphp
 
 <section class="relative z-30 overflow-hidden bg-gradient-to-br from-orange-700 via-orange-600 to-amber-500 text-white">
     <div class="absolute -left-16 -top-24 h-64 w-64 rounded-full bg-amber-200/15 blur-2xl"></div>
     <div class="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full bg-teal-700/20 blur-2xl"></div>
-    <div class="relative mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-4 px-4 py-9 sm:grid-cols-[minmax(0,1fr)_11rem] sm:px-6 sm:py-11 lg:grid-cols-[minmax(0,1fr)_14rem] lg:px-8 lg:py-12">
-        <div>
+    <div class="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-6 px-4 py-9 sm:grid-cols-[minmax(0,1fr)_12.5rem] sm:gap-8 sm:px-6 sm:py-11 lg:grid-cols-[minmax(0,1fr)_15rem] lg:px-8 lg:py-12">
+        <div class="min-w-0">
             <p class="text-xs font-bold uppercase tracking-[0.2em] text-orange-100 sm:text-sm">Cửa hàng PetStation</p>
             <h1 class="mt-2 max-w-3xl text-3xl font-black tracking-tight sm:text-4xl md:text-5xl">Chọn đúng món, chăm bé đúng cách</h1>
             <p class="mt-3 max-w-2xl text-sm leading-6 text-orange-50 sm:mt-4 sm:text-base sm:leading-7">Gợi ý thân thiện theo độ tuổi, nhu cầu và người bạn bốn chân trong gia đình.</p>
         </div>
-        <div class="relative aspect-square overflow-hidden rounded-[1.75rem] border border-white/30 bg-gradient-to-br from-amber-50 to-orange-100 shadow-2xl shadow-orange-950/20">
-            <x-pet-image :path="$bannerProduct?->thumbnail" :alt="$bannerProduct?->name ?? 'Sản phẩm PetStation được tuyển chọn'" type="product" fit="contain" :priority="true" class="h-full min-h-0 w-full" />
-            @if($bannerProduct)<span class="absolute inset-x-2 bottom-2 line-clamp-1 rounded-xl bg-slate-950/75 px-2 py-1.5 text-center text-[10px] font-bold text-white backdrop-blur sm:inset-x-3 sm:bottom-3 sm:px-3 sm:py-2 sm:text-xs">{{ $bannerProduct->name }}</span>@endif
-        </div>
+        <{{ $bannerProduct ? 'a' : 'div' }}
+            @if($bannerProduct) href="{{ route('shop.show', $bannerProduct->slug) }}" @endif
+            class="{{ $bannerProduct ? 'group transition hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-white/80 ' : '' }}mx-auto flex w-full max-w-[13.5rem] flex-col overflow-hidden rounded-3xl border border-white/40 bg-white shadow-2xl shadow-orange-950/20 sm:mx-0 sm:max-w-none"
+        >
+            <div class="aspect-square w-full overflow-hidden bg-stone-50/80">
+                <x-pet-image :path="$bannerProduct?->thumbnail" :alt="$bannerProduct?->name ?? 'Sản phẩm PetStation được tuyển chọn'" type="product" fit="contain" :priority="true" :placeholder-caption="false" class="h-full min-h-0 w-full" />
+            </div>
+            <div class="border-t border-stone-100 bg-white px-3 py-2.5 text-center sm:px-4 sm:py-3">
+                <p class="break-words text-xs font-bold leading-snug text-slate-900 {{ $bannerProduct ? 'transition-colors group-hover:text-orange-600 ' : '' }}sm:text-sm">{{ $bannerProduct?->name ?? 'Sản phẩm PetStation' }}</p>
+            </div>
+        </{{ $bannerProduct ? 'a' : 'div' }}>
     </div>
 </section>
 

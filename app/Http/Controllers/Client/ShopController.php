@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\PublicMedia;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -105,6 +107,7 @@ class ShopController extends Controller
         };
 
         $products = $query->paginate(12)->withQueryString();
+        $bannerProduct = $this->resolveBannerProduct($products->getCollection());
         $categories = Category::query()
             ->with(['children' => fn ($query) => $query
                 ->where('is_active', true)
@@ -117,7 +120,7 @@ class ShopController extends Controller
             ->get();
 
         return view('client.shop.index', compact(
-            'products', 'categories', 'filters', 'activePet', 'isRecommended', 'prioritizeHairCare'
+            'products', 'categories', 'filters', 'activePet', 'isRecommended', 'prioritizeHairCare', 'bannerProduct'
         ));
     }
 
@@ -149,6 +152,20 @@ class ShopController extends Controller
             ->get();
 
         return view('client.shop.show', compact('product', 'relatedProducts'));
+    }
+
+    /**
+     * Select a featured/first product with a valid image for the shop hero card.
+     */
+    private function resolveBannerProduct(Collection $products): ?Product
+    {
+        if ($products->isEmpty()) {
+            return null;
+        }
+
+        return $products->first(fn (Product $product) => $product->is_featured && PublicMedia::exists($product->thumbnail))
+            ?? $products->first(fn (Product $product) => PublicMedia::exists($product->thumbnail))
+            ?? $products->first();
     }
 
     private function ageGroup(?int $ageMonths): ?string
