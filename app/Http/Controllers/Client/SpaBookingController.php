@@ -90,7 +90,7 @@ class SpaBookingController extends Controller
             // Dòng điều phối chung luôn tồn tại (ít nhất là người đang đăng nhập), kể cả khi chưa có staff.
             // Nhờ đó mọi yêu cầu giữ chỗ được tuần tự hóa trước khi đếm lại sức chứa.
             User::orderBy('id')->lockForUpdate()->first(['id']);
-            $activeStaff = User::where('role', 'staff')->where('is_active', true)->lockForUpdate()->get(['id']);
+            $activeStaff = User::spaStaff()->where('is_active', true)->lockForUpdate()->get(['id']);
             $maxCapacity = max(1, $activeStaff->count());
 
             $pet = Pet::where('user_id', Auth::id())->lockForUpdate()->find($data['pet_id']);
@@ -265,7 +265,7 @@ class SpaBookingController extends Controller
 
     private function slotAvailability(Carbon $date, int $petId, int $durationMinutes): array
     {
-        $maxCapacity = max(1, User::where('role', 'staff')->where('is_active', true)->count());
+        $maxCapacity = max(1, User::spaStaff()->where('is_active', true)->count());
         $appointments = Appointment::with('spaService:id,duration_minutes')
             ->whereDate('appointment_date', $date->format('Y-m-d'))
             ->whereIn('status', self::HOLDING_STATUSES)

@@ -25,7 +25,13 @@ class UserController extends Controller
                         ->orWhereLike('phone', "%{$keyword}%");
                 });
             })
-            ->when(in_array($role, ['customer', 'staff', 'admin'], true), fn ($query) => $query->where('role', $role))
+            ->when(in_array($role, ['customer', 'staff', 'admin', 'staff_spa', 'staff_warehouse'], true), function ($query) use ($role): void {
+                match ($role) {
+                    'staff_spa' => $query->spaStaff(),
+                    'staff_warehouse' => $query->warehouseStaff(),
+                    default => $query->where('role', $role),
+                };
+            })
             ->latest()
             ->paginate(15)
             ->withQueryString();
@@ -35,16 +41,30 @@ class UserController extends Controller
 
     public function updateRole(Request $request, User $user): RedirectResponse
     {
-        abort_if($user->role === 'admin', 403, 'Không thể thay đổi vai trò của quản trị viên.');
+        abort_if($user->isAdmin(), 403, 'Không thể thay đổi vai trò của quản trị viên.');
 
         $validated = $request->validate([
-            'role' => ['required', Rule::in(['customer', 'staff'])],
+            'role' => ['required', Rule::in(['customer', 'staff', 'staff_spa', 'staff_warehouse'])],
+            'staff_department' => [
+                Rule::requiredIf($request->input('role') === User::ROLE_STAFF),
+                'nullable',
+                Rule::in(User::DEPARTMENTS),
+            ],
         ], [
             'role.required' => 'Vui lòng chọn vai trò.',
-            'role.in' => 'Chỉ có thể chuyển đổi giữa khách hàng và nhân viên.',
+            'role.in' => 'Vai trò được chọn không hợp lệ.',
+            'staff_department.required' => 'Vui lòng chọn bộ phận nghiệp vụ cho nhân viên.',
+            'staff_department.in' => 'Bộ phận nhân viên không hợp lệ.',
         ]);
 
-        $user->update($validated);
+        $payload = match ($validated['role']) {
+            'staff_spa' => ['role' => User::ROLE_STAFF, 'staff_department' => User::DEPARTMENT_SPA],
+            'staff_warehouse' => ['role' => User::ROLE_STAFF, 'staff_department' => User::DEPARTMENT_WAREHOUSE],
+            User::ROLE_STAFF => ['role' => User::ROLE_STAFF, 'staff_department' => $validated['staff_department']],
+            default => ['role' => User::ROLE_CUSTOMER, 'staff_department' => null],
+        };
+
+        $user->update($payload);
 
         return back()->with('success', "Đã cập nhật vai trò của {$user->name}.");
     }

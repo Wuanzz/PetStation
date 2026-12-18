@@ -39,7 +39,9 @@ class CatalogExpansionSeeder extends Seeder
             $this->normalizeImagePaths();
         });
 
-        $this->writeImageManifest();
+        if (! app()->runningUnitTests()) {
+            $this->writeImageManifest();
+        }
     }
 
     /** @return array<string, Category> */
@@ -277,11 +279,18 @@ class CatalogExpansionSeeder extends Seeder
     /** @return array{0: array<int, User>, 1: array<int, Pet>, 2: array<int, User>} */
     private function seedPeople(): array
     {
-        $staff = User::where('role', 'staff')->orderBy('id')->get()->all();
+        $staff = User::spaStaff()->where('is_active', true)->orderBy('id')->get()->all();
         if ($staff === []) {
             $staff[] = User::updateOrCreate(
                 ['email' => 'spa.staff@petstation.vn'],
-                ['name' => 'Chuyên viên Spa PetStation', 'password' => Hash::make('12345678'), 'phone' => '0901000099', 'role' => 'staff', 'is_active' => true]
+                [
+                    'name' => 'Chuyên viên Spa PetStation',
+                    'password' => Hash::make('12345678'),
+                    'phone' => '0901000099',
+                    'role' => User::ROLE_STAFF,
+                    'staff_department' => User::DEPARTMENT_SPA,
+                    'is_active' => true,
+                ]
             );
         }
 

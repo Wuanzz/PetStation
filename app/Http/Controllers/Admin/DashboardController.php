@@ -20,9 +20,21 @@ class DashboardController extends Controller
 {
     public function index(Request $request): View
     {
-        return Auth::user()->role === 'admin'
-            ? $this->adminDashboard($request)
-            : $this->staffDashboard();
+        $user = Auth::user();
+
+        if ($user->isAdmin()) {
+            return $this->adminDashboard($request);
+        }
+
+        if ($user->isSpaStaff()) {
+            return $this->spaStaffDashboard();
+        }
+
+        if ($user->isWarehouseStaff()) {
+            return $this->warehouseStaffDashboard();
+        }
+
+        abort(403, 'Tài khoản nhân viên chưa được phân công bộ phận nghiệp vụ.');
     }
 
     private function adminDashboard(Request $request): View
@@ -125,7 +137,7 @@ class DashboardController extends Controller
         ));
     }
 
-    private function staffDashboard(): View
+    private function spaStaffDashboard(): View
     {
         $staffAppointments = Appointment::with(['user:id,name,phone', 'pet:id,name,breed,health_note', 'spaService:id,name,duration_minutes'])
             ->where('staff_id', Auth::id())
@@ -133,10 +145,30 @@ class DashboardController extends Controller
             ->orderBy('time_slot')
             ->get();
 
+        $todayUnassignedAppointmentsCount = Appointment::whereDate('appointment_date', today())
+            ->whereNull('staff_id')
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->count();
+
         return view('admin.dashboard', [
             'assignedAppointmentsCount' => $staffAppointments->count(),
-            'pendingOrdersCount' => Order::where('order_status', 'pending')->count(),
+            'todayUnassignedAppointmentsCount' => $todayUnassignedAppointmentsCount,
             'staffAppointments' => $staffAppointments,
+        ]);
+    }
+
+    private function warehouseStaffDashboard(): View
+    {
+        $warehouseOrders = Order::with(['user:id,name,phone', 'items'])
+            ->whereIn('order_status', ['pending', 'confirmed', 'shipping'])
+            ->latest()
+            ->limit(10)
+            ->get();
+
+        return view('admin.dashboard', [
+            'pendingOrdersCount' => Order::where('order_status', 'pending')->count(),
+            'processingOrdersCount' => Order::whereIn('order_status', ['confirmed', 'shipping'])->count(),
+            'warehouseOrders' => $warehouseOrders,
         ]);
     }
 }

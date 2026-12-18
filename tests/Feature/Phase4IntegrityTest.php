@@ -286,7 +286,7 @@ class Phase4IntegrityTest extends TestCase
     public function test_spa_vietqr_booking_stays_unpaid_until_staff_reconciles(): void
     {
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
-        User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        User::factory()->spaStaff()->create(['is_active' => true]);
         $pet = Pet::create([
             'user_id' => $customer->id, 'name' => 'Mochi', 'species' => 'dog', 'breed' => 'Corgi',
             'age_months' => 12, 'weight_kg' => 8, 'virtual_pet_type' => 'corgi_dog', 'is_active_pet' => true,
@@ -404,8 +404,10 @@ class Phase4IntegrityTest extends TestCase
 
     public function test_staff_cannot_access_admin_only_product_routes_and_inactive_accounts_are_logged_out(): void
     {
-        $staff = User::factory()->create(['role' => 'staff', 'is_active' => true]);
-        $this->actingAs($staff)->get(route('admin.products.index'))->assertForbidden();
+        $spaStaff = User::factory()->spaStaff()->create(['is_active' => true]);
+        $warehouseStaff = User::factory()->warehouseStaff()->create(['is_active' => true]);
+        $this->actingAs($spaStaff)->get(route('admin.products.index'))->assertForbidden();
+        $this->actingAs($warehouseStaff)->get(route('admin.products.index'))->assertForbidden();
 
         $inactive = User::factory()->create(['role' => 'customer', 'is_active' => false]);
         $this->actingAs($inactive)->get(route('checkout.index'))->assertRedirect(route('login'));
@@ -415,7 +417,7 @@ class Phase4IntegrityTest extends TestCase
     public function test_staff_assignment_rejects_overlapping_service_duration(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $staff = User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        $staff = User::factory()->spaStaff()->create(['is_active' => true]);
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
         $pet = Pet::create([
             'user_id' => $customer->id, 'name' => 'Bé', 'species' => 'cat', 'breed' => 'Mèo',

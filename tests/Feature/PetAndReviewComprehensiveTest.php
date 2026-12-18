@@ -424,7 +424,8 @@ class PetAndReviewComprehensiveTest extends TestCase
     public function test_admin_review_moderation_rbac_filtering_and_realtime_rating_recalculation(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $staff = User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        $staff = User::factory()->spaStaff()->create(['is_active' => true]);
+        $warehouseStaff = User::factory()->warehouseStaff()->create(['is_active' => true]);
         $customer1 = User::factory()->create(['role' => 'customer', 'is_active' => true]);
         $customer2 = User::factory()->create(['role' => 'customer', 'is_active' => true]);
 
@@ -453,6 +454,7 @@ class PetAndReviewComprehensiveTest extends TestCase
         $this->actingAs($staff)->get(route('admin.reviews.index'))->assertForbidden();
         $this->actingAs($staff)->patch(route('admin.reviews.toggle', $review1))->assertForbidden();
         $this->actingAs($staff)->delete(route('admin.reviews.destroy', $review1))->assertForbidden();
+        $this->actingAs($warehouseStaff)->get(route('admin.reviews.index'))->assertForbidden();
 
         // Trước khi ẩn: trung bình (5+1)/2 = 3.0 từ 2 đánh giá
         $this->get(route('home'))->assertOk()->assertSee('aria-label="3,0 trên 5 sao từ 2 đánh giá"', false);

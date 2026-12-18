@@ -4,7 +4,10 @@
 @section('header_title', Auth::user()->role === 'admin' ? 'Bảng thống kê' : 'Bàn làm việc hôm nay')
 
 @section('content')
-@if(Auth::user()->role === 'admin')
+@php
+    $currentUser = Auth::user();
+@endphp
+@if($currentUser->isAdmin())
 <section class="space-y-6">
     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
         <form method="GET" action="{{ route('admin.dashboard') }}" class="flex flex-col xl:flex-row xl:items-end gap-4" x-data="{ period: @js($period) }">
@@ -44,12 +47,12 @@
         </tbody></table></div>
     </article>
 </section>
-@else
+@elseif($currentUser->isSpaStaff())
 <section class="space-y-6">
-    <div class="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-500 p-6 text-white shadow-sm"><p class="text-sm font-bold text-teal-100">{{ now()->translatedFormat('l, d/m/Y') }}</p><h2 class="mt-1 text-2xl font-black">Chào {{ Auth::user()->name }}, đây là lịch làm việc hôm nay</h2><p class="mt-2 text-sm text-teal-50">Bảng điều khiển nhân viên chỉ hiển thị tác vụ vận hành, không hiển thị dữ liệu doanh thu.</p></div>
+    <div class="rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-500 p-6 text-white shadow-sm"><p class="text-sm font-bold text-teal-100">{{ now()->translatedFormat('l, d/m/Y') }}</p><h2 class="mt-1 text-2xl font-black">Chào {{ $currentUser->name }}, đây là lịch Spa hôm nay</h2><p class="mt-2 text-sm text-teal-50">Khu vực làm việc của Nhân viên Spa: chỉ hiển thị lịch trình chăm sóc thú cưng, tách biệt khỏi đơn hàng và dữ liệu doanh thu.</p></div>
     <div class="grid md:grid-cols-2 gap-5">
-        <article class="rounded-2xl border border-teal-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Lịch Spa đang cần thực hiện</p><p class="mt-2 text-3xl font-black text-teal-600">{{ $assignedAppointmentsCount }}</p><p class="mt-2 text-xs text-gray-500">Đã phân công cho bạn trong hôm nay</p></article>
-        <article class="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Đơn hàng mới chờ xử lý</p><p class="mt-2 text-3xl font-black text-amber-600">{{ $pendingOrdersCount }}</p><a href="{{ route('admin.orders.index', ['order_status' => 'pending']) }}" class="mt-2 inline-block text-xs font-bold text-amber-700 hover:underline">Đi đến đơn hàng →</a></article>
+        <article class="rounded-2xl border border-teal-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Lịch Spa được phân công hôm nay</p><p class="mt-2 text-3xl font-black text-teal-600">{{ $assignedAppointmentsCount }}</p><p class="mt-2 text-xs text-gray-500">Lịch hẹn thuộc ca làm việc của bạn</p></article>
+        <article class="rounded-2xl border border-cyan-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Lịch Spa hôm nay chưa phân công</p><p class="mt-2 text-3xl font-black text-cyan-700">{{ $todayUnassignedAppointmentsCount }}</p><a href="{{ route('admin.appointments.index', ['date' => today()->toDateString()]) }}" class="mt-2 inline-block text-xs font-bold text-teal-700 hover:underline">Mở điều phối lịch Spa →</a></article>
     </div>
     <article class="rounded-2xl border bg-white shadow-sm overflow-hidden"><div class="border-b bg-gray-50 px-5 py-4"><h2 class="font-black">Lịch trình chăm sóc Spa hôm nay</h2><p class="text-xs text-gray-500">Sắp xếp theo khung giờ từ 08:30 đến 18:00</p></div><div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="text-left text-xs uppercase text-gray-500"><tr><th class="px-5 py-3">Giờ</th><th class="px-5 py-3">Thú cưng / Chủ nuôi</th><th class="px-5 py-3">Dịch vụ</th><th class="px-5 py-3">Trạng thái</th><th class="px-5 py-3 text-right">Cập nhật nhanh</th></tr></thead><tbody class="divide-y">
     @forelse($staffAppointments as $appointment)
@@ -62,10 +65,27 @@
     @empty<tr><td colspan="5"><x-empty-state icon="🛁" title="Chưa có lịch Spa được phân công" description="Bạn có thể mở danh sách lịch hẹn để kiểm tra lịch trong ngày." :href="route('admin.appointments.index')" action="Xem lịch hẹn" compact /></td></tr>@endforelse
     </tbody></table></div></article>
 </section>
+@else
+<section class="space-y-6">
+    <div class="rounded-2xl bg-gradient-to-r from-orange-600 to-amber-500 p-6 text-white shadow-sm"><p class="text-sm font-bold text-orange-100">{{ now()->translatedFormat('l, d/m/Y') }}</p><h2 class="mt-1 text-2xl font-black">Chào {{ $currentUser->name }}, đây là bàn làm việc Kho &amp; Đơn hàng</h2><p class="mt-2 text-sm text-orange-50">Khu vực làm việc của Nhân viên Kho: chỉ hiển thị tác vụ xử lý đơn hàng và đối soát thanh toán, không hiển thị lịch Spa hay doanh thu.</p></div>
+    <div class="grid md:grid-cols-2 gap-5">
+        <article class="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Đơn hàng mới chờ xử lý</p><p class="mt-2 text-3xl font-black text-amber-600">{{ $pendingOrdersCount }}</p><a href="{{ route('admin.orders.index', ['order_status' => 'pending']) }}" class="mt-2 inline-block text-xs font-bold text-amber-700 hover:underline">Mở đơn chờ xử lý →</a></article>
+        <article class="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-gray-500">Đơn đã xác nhận / đang giao</p><p class="mt-2 text-3xl font-black text-blue-600">{{ $processingOrdersCount }}</p><a href="{{ route('admin.orders.index') }}" class="mt-2 inline-block text-xs font-bold text-blue-700 hover:underline">Xem tất cả đơn hàng →</a></article>
+    </div>
+    <article class="rounded-2xl border bg-white shadow-sm overflow-hidden"><div class="border-b bg-gray-50 px-5 py-4"><h2 class="font-black">Đơn hàng cần xử lý</h2><p class="text-xs text-gray-500">Các đơn đang ở trạng thái chờ xác nhận, đã xác nhận hoặc đang giao hàng</p></div><div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="text-left text-xs uppercase text-gray-500"><tr><th class="px-5 py-3">Mã đơn</th><th class="px-5 py-3">Người nhận</th><th class="px-5 py-3">Giá trị</th><th class="px-5 py-3">Thanh toán</th><th class="px-5 py-3">Trạng thái</th><th class="px-5 py-3 text-right">Thao tác</th></tr></thead><tbody class="divide-y">
+    @php
+        $orderLabels = ['pending' => 'Chờ xác nhận', 'confirmed' => 'Đã xác nhận', 'shipping' => 'Đang giao', 'completed' => 'Hoàn thành', 'cancelled' => 'Đã hủy'];
+        $paymentLabels = ['unpaid' => 'Chưa thanh toán', 'paid' => 'Đã thanh toán', 'refunded' => 'Đã hoàn tiền'];
+    @endphp
+    @forelse($warehouseOrders as $order)
+        <tr class="align-top hover:bg-orange-50/40"><td class="px-5 py-4"><p class="font-black text-orange-600">{{ $order->order_code }}</p><p class="text-xs text-gray-400">{{ $order->created_at->format('d/m/Y H:i') }} · {{ $order->items->sum('quantity') }} SP</p></td><td class="px-5 py-4"><p class="font-semibold">{{ $order->receiver_name }}</p><p class="text-xs text-gray-500">{{ $order->receiver_phone }}</p></td><td class="px-5 py-4 font-black">{{ number_format((float) $order->total_amount, 0, ',', '.') }}₫</td><td class="px-5 py-4"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold">{{ $paymentLabels[$order->payment_status] ?? $order->payment_status }}</span></td><td class="px-5 py-4"><span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">{{ $orderLabels[$order->order_status] ?? $order->order_status }}</span></td><td class="px-5 py-4 text-right"><a href="{{ route('admin.orders.show', $order) }}" class="inline-flex rounded-lg bg-blue-50 px-3 py-2 text-xs font-black text-blue-700 hover:bg-blue-100">Xử lý</a></td></tr>
+    @empty<tr><td colspan="6"><x-empty-state icon="📦" title="Không có đơn hàng tồn đọng" description="Tất cả đơn hàng hiện đã được xử lý." :href="route('admin.orders.index')" action="Xem danh sách đơn" compact /></td></tr>@endforelse
+    </tbody></table></div></article>
+</section>
 @endif
 @endsection
 
-@if(Auth::user()->role === 'admin')
+@if(Auth::user()->isAdmin())
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>

@@ -10,8 +10,13 @@
 </head>
 <body x-data="{ sidebarOpen: false }" x-on:keydown.escape.window="sidebarOpen = false" class="min-h-screen bg-stone-100 font-sans text-slate-800 antialiased">
     @php
-        $pendingOrdersCount = \App\Models\Order::where('order_status', 'pending')->count();
-        $todayAppointmentsCount = \App\Models\Appointment::whereDate('appointment_date', today())->where('status', '!=', 'cancelled')->count();
+        $currentUser = Auth::user();
+        $pendingOrdersCount = $currentUser->canAccessOrders()
+            ? \App\Models\Order::where('order_status', 'pending')->count()
+            : 0;
+        $todayAppointmentsCount = $currentUser->canAccessSpaAppointments()
+            ? \App\Models\Appointment::whereDate('appointment_date', today())->where('status', '!=', 'cancelled')->count()
+            : 0;
         $navClass = 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition';
         $activeClass = 'bg-orange-500 text-white shadow-lg shadow-orange-950/30';
         $idleClass = 'text-slate-300 hover:bg-slate-800 hover:text-white';
@@ -30,12 +35,18 @@
 
             <p class="px-3 pb-2 pt-7 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Vận hành hằng ngày</p>
             <div class="space-y-1">
-                <a href="{{ route('admin.orders.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.orders.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">📦</span><span class="min-w-0 flex-1">Đơn hàng</span>@if($pendingOrdersCount > 0)<span class="min-w-6 rounded-full bg-white px-1.5 py-0.5 text-center text-[10px] font-black text-orange-600">{{ $pendingOrdersCount > 99 ? '99+' : $pendingOrdersCount }}</span>@endif</a>
-                <a href="{{ route('admin.appointments.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.appointments.*') ? 'bg-teal-600 text-white shadow-lg shadow-teal-950/30' : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">✂️</span><span class="min-w-0 flex-1">Lịch hẹn Spa</span>@if($todayAppointmentsCount > 0)<span class="min-w-6 rounded-full bg-teal-100 px-1.5 py-0.5 text-center text-[10px] font-black text-teal-800">{{ $todayAppointmentsCount }}</span>@endif</a>
-                <a href="{{ route('admin.pets.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.pets.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">🐶</span><span>Hồ sơ thú cưng</span></a>
+                @if($currentUser->canAccessOrders())
+                    <a href="{{ route('admin.orders.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.orders.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">📦</span><span class="min-w-0 flex-1">Đơn hàng</span>@if($pendingOrdersCount > 0)<span class="min-w-6 rounded-full bg-white px-1.5 py-0.5 text-center text-[10px] font-black text-orange-600">{{ $pendingOrdersCount > 99 ? '99+' : $pendingOrdersCount }}</span>@endif</a>
+                @endif
+                @if($currentUser->canAccessSpaAppointments())
+                    <a href="{{ route('admin.appointments.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.appointments.*') ? 'bg-teal-600 text-white shadow-lg shadow-teal-950/30' : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">✂️</span><span class="min-w-0 flex-1">Lịch hẹn Spa</span>@if($todayAppointmentsCount > 0)<span class="min-w-6 rounded-full bg-teal-100 px-1.5 py-0.5 text-center text-[10px] font-black text-teal-800">{{ $todayAppointmentsCount }}</span>@endif</a>
+                @endif
+                @if($currentUser->canAccessPets())
+                    <a href="{{ route('admin.pets.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.pets.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">🐶</span><span>Hồ sơ thú cưng</span></a>
+                @endif
             </div>
 
-            @if(Auth::user()->role === 'admin')
+            @if($currentUser->isAdmin())
                 <p class="px-3 pb-2 pt-7 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Quản trị hệ thống</p>
                 <div class="space-y-1">
                     <a href="{{ route('admin.categories.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.categories.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">🏷️</span><span>Danh mục</span></a>
@@ -48,7 +59,7 @@
             @endif
         </nav>
 
-        <div class="border-t border-slate-800 p-4"><div class="flex items-center gap-3 rounded-2xl bg-slate-800/80 p-3"><span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-600 font-black text-white">{{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}</span><div class="min-w-0"><p class="truncate text-sm font-bold text-white">{{ Auth::user()->name }}</p><p class="truncate text-[10px] text-slate-400">{{ Auth::user()->email }}</p><p class="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-300">{{ Auth::user()->role === 'admin' ? 'Quản trị viên' : 'Nhân viên' }}</p></div></div></div>
+        <div class="border-t border-slate-800 p-4"><div class="flex items-center gap-3 rounded-2xl bg-slate-800/80 p-3"><span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-600 font-black text-white">{{ mb_strtoupper(mb_substr($currentUser->name, 0, 1)) }}</span><div class="min-w-0"><p class="truncate text-sm font-bold text-white">{{ $currentUser->name }}</p><p class="truncate text-[10px] text-slate-400">{{ $currentUser->email }}</p><p class="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-300">{{ $currentUser->roleLabel() }}</p></div></div></div>
     </aside>
 
     <div class="min-h-screen lg:pl-72">

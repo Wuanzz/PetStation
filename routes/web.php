@@ -58,19 +58,24 @@ Route::get('/dashboard', function () {
     return redirect()->route('home');
 })->middleware(['auth', 'role:customer,staff,admin'])->name('dashboard');
 
-// LAYOUT QUẢN TRỊ & NHÂN VIÊN (Khóa chặt bằng RoleMiddleware)
+// LAYOUT QUẢN TRỊ & NHÂN VIÊN (Khóa chặt bằng RoleMiddleware & StaffDepartmentMiddleware)
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:admin,staff'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    Route::get('/pets', [PetManagementController::class, 'index'])->name('pets.index');
-    Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{order}', [OrderManagementController::class, 'show'])->name('orders.show');
-    Route::patch('/orders/{order}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status');
-    Route::patch('/orders/{order}/reconcile-vietqr', [OrderManagementController::class, 'reconcileVietQr'])->name('orders.reconcile-vietqr');
-    Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
-    Route::patch('/appointments/{appointment}/assign', [AppointmentManagementController::class, 'assign'])->name('appointments.assign');
-    Route::patch('/appointments/{appointment}/status', [AppointmentManagementController::class, 'updateStatus'])->name('appointments.status');
-    Route::patch('/appointments/{appointment}/reconcile-deposit', [AppointmentManagementController::class, 'reconcileDeposit'])->name('appointments.reconcile-deposit');
+    Route::middleware('department:warehouse')->group(function () {
+        Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
+        Route::get('/orders/{order}', [OrderManagementController::class, 'show'])->name('orders.show');
+        Route::patch('/orders/{order}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status');
+        Route::patch('/orders/{order}/reconcile-vietqr', [OrderManagementController::class, 'reconcileVietQr'])->name('orders.reconcile-vietqr');
+    });
+
+    Route::middleware('department:spa')->group(function () {
+        Route::get('/pets', [PetManagementController::class, 'index'])->name('pets.index');
+        Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
+        Route::patch('/appointments/{appointment}/assign', [AppointmentManagementController::class, 'assign'])->name('appointments.assign');
+        Route::patch('/appointments/{appointment}/status', [AppointmentManagementController::class, 'updateStatus'])->name('appointments.status');
+        Route::patch('/appointments/{appointment}/reconcile-deposit', [AppointmentManagementController::class, 'reconcileDeposit'])->name('appointments.reconcile-deposit');
+    });
 
     Route::middleware('role:admin')->group(function () {
         Route::resource('categories', CategoryController::class)->except('show');

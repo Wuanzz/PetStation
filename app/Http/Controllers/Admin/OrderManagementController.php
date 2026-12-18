@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Services\OrderLifecycleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -18,6 +19,8 @@ class OrderManagementController extends Controller
 
     public function index(Request $request): View
     {
+        Gate::authorize('manage-orders');
+
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'order_status' => ['nullable', Rule::in(['pending', 'confirmed', 'shipping', 'completed', 'cancelled'])],
@@ -51,6 +54,8 @@ class OrderManagementController extends Controller
 
     public function show(Order $order): View
     {
+        Gate::authorize('manage-orders');
+
         $order->load(['user', 'voucher', 'items.variant.product']);
 
         return view('admin.orders.show', compact('order'));
@@ -58,6 +63,8 @@ class OrderManagementController extends Controller
 
     public function updateStatus(Request $request, Order $order): RedirectResponse
     {
+        Gate::authorize('manage-orders');
+
         $data = $request->validate([
             'order_status' => ['required', Rule::in(['confirmed', 'shipping', 'completed', 'cancelled'])],
         ], [
@@ -72,6 +79,8 @@ class OrderManagementController extends Controller
 
     public function reconcileVietQr(Order $order): RedirectResponse
     {
+        Gate::authorize('manage-orders');
+
         $this->lifecycle->reconcileVietQr($order);
 
         return back()->with('success', 'Đã xác nhận nhận tiền VietQR và đối soát đơn hàng.');

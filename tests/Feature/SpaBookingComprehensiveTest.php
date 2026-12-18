@@ -31,7 +31,7 @@ class SpaBookingComprehensiveTest extends TestCase
     public function test_weight_boundary_pricing_and_alpine_backend_parity(): void
     {
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
-        User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        User::factory()->spaStaff()->create(['is_active' => true]);
 
         $service = $this->createSpaService([
             ['min_weight_kg' => 0, 'max_weight_kg' => 5.00, 'price' => 150000],
@@ -134,7 +134,7 @@ class SpaBookingComprehensiveTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 15, 0));
 
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
-        User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        User::factory()->spaStaff()->create(['is_active' => true]);
         $pet = $this->createPet($customer);
         $service = $this->createSpaService([['min_weight_kg' => 0, 'max_weight_kg' => 20, 'price' => 200000]]);
 
@@ -171,10 +171,11 @@ class SpaBookingComprehensiveTest extends TestCase
 
     public function test_last_slot_capacity_race_and_same_pet_duplicate_are_blocked(): void
     {
-        // Không có staff hoặc 1 staff -> maxCapacity = 1 (khi tạo 2 staff -> maxCapacity = 2)
-        User::factory()->create(['role' => 'staff', 'is_active' => true]);
-        User::factory()->create(['role' => 'staff', 'is_active' => true]);
-        User::factory()->create(['role' => 'staff', 'is_active' => false]); // inactive không được tính vào sức chứa
+        // Không có staff Spa hoặc 1 staff Spa -> maxCapacity = 1 (khi tạo 2 staff Spa -> maxCapacity = 2; warehouse/inactive không được tính)
+        User::factory()->spaStaff()->create(['is_active' => true]);
+        User::factory()->spaStaff()->create(['is_active' => true]);
+        User::factory()->spaStaff()->create(['is_active' => false]); // inactive không được tính vào sức chứa
+        User::factory()->warehouseStaff()->create(['is_active' => true]); // nhân viên kho không được tính vào sức chứa Spa
 
         $c1 = User::factory()->create(['role' => 'customer', 'is_active' => true]);
         $c2 = User::factory()->create(['role' => 'customer', 'is_active' => true]);
@@ -215,8 +216,8 @@ class SpaBookingComprehensiveTest extends TestCase
 
     public function test_long_duration_service_prevents_overlapping_adjacent_slots_and_same_pet(): void
     {
-        // 1 staff hoạt động -> maxCapacity = 1
-        User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        // 1 staff Spa hoạt động -> maxCapacity = 1
+        User::factory()->spaStaff()->create(['is_active' => true]);
 
         $c1 = User::factory()->create(['role' => 'customer', 'is_active' => true]);
         $c2 = User::factory()->create(['role' => 'customer', 'is_active' => true]);
@@ -277,8 +278,8 @@ class SpaBookingComprehensiveTest extends TestCase
             'appointment_date' => $date, 'time_slot' => '13:30', 'payment_method' => 'counter',
         ])->assertSessionHasErrors('time_slot');
 
-        // 3. Kể cả khi có thêm staff thứ 2, cùng 1 thú cưng (pet1) vẫn không thể đặt 10:00 vì đang làm 08:30-10:15
-        User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        // 3. Kể cả khi có thêm staff Spa thứ 2, cùng 1 thú cưng (pet1) vẫn không thể đặt 10:00 vì đang làm 08:30-10:15
+        User::factory()->spaStaff()->create(['is_active' => true]);
         $slotsSamePet = collect($this->actingAs($c1)->getJson(route('spa.availability', [
             'pet_id' => $pet1->id, 'spa_service_id' => $shortService->id, 'appointment_date' => $date,
         ]))->assertOk()->json('slots'))->keyBy('time');
@@ -413,7 +414,7 @@ class SpaBookingComprehensiveTest extends TestCase
     public function test_counter_vs_vietqr_deposit_claim_and_staff_reconciliation(): void
     {
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
-        $staff = User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        $staff = User::factory()->spaStaff()->create(['is_active' => true]);
         $pet = $this->createPet($customer, ['weight_kg' => 8]);
         $service = $this->createSpaService([['min_weight_kg' => 0, 'max_weight_kg' => 20, 'price' => 333000]]);
         $date = today()->addDay()->format('Y-m-d');
@@ -471,7 +472,7 @@ class SpaBookingComprehensiveTest extends TestCase
     public function test_customer_cancel_pending_vs_deposited_and_restrictions(): void
     {
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
-        $staff = User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        $staff = User::factory()->spaStaff()->create(['is_active' => true]);
         $pet = $this->createPet($customer);
         $service = $this->createSpaService([['min_weight_kg' => 0, 'max_weight_kg' => 20, 'price' => 200000]]);
         $date = today()->addDay()->format('Y-m-d');
@@ -538,8 +539,9 @@ class SpaBookingComprehensiveTest extends TestCase
     public function test_admin_staff_assignment_validates_role_active_status_and_shift_overlap(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $staffActive = User::factory()->create(['role' => 'staff', 'is_active' => true]);
-        $staffInactive = User::factory()->create(['role' => 'staff', 'is_active' => false]);
+        $staffActive = User::factory()->spaStaff()->create(['is_active' => true]);
+        $staffInactive = User::factory()->spaStaff()->create(['is_active' => false]);
+        $warehouseStaff = User::factory()->warehouseStaff()->create(['is_active' => true]);
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
 
         $pet = $this->createPet($customer);
@@ -551,8 +553,8 @@ class SpaBookingComprehensiveTest extends TestCase
         $apptOverlap = $this->createAppointment($customer, $pet, $service60, ['appointment_date' => $date, 'time_slot' => '11:00']);
         $apptAdjacent = $this->createAppointment($customer, $pet, $service60, ['appointment_date' => $date, 'time_slot' => '11:30']);
 
-        // Chặn gán tài khoản customer, admin hoặc staff bị khóa
-        foreach ([$customer->id, $admin->id, $staffInactive->id] as $invalidStaffId) {
+        // Chặn gán tài khoản customer, admin, nhân viên kho hoặc staff Spa bị khóa
+        foreach ([$customer->id, $admin->id, $warehouseStaff->id, $staffInactive->id] as $invalidStaffId) {
             $this->actingAs($admin)->patch(route('admin.appointments.assign', $appt1), ['staff_id' => $invalidStaffId])
                 ->assertSessionHasErrors('staff_id');
             $this->assertNull($appt1->fresh()->staff_id);
@@ -583,15 +585,17 @@ class SpaBookingComprehensiveTest extends TestCase
     public function test_admin_status_transitions_rbac_and_deposit_refund_audit(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $staff = User::factory()->create(['role' => 'staff', 'is_active' => true]);
+        $staff = User::factory()->spaStaff()->create(['is_active' => true]);
+        $warehouseStaff = User::factory()->warehouseStaff()->create(['is_active' => true]);
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
 
         $pet = $this->createPet($customer);
         $service = $this->createSpaService([['min_weight_kg' => 0, 'max_weight_kg' => 20, 'price' => 250000]]);
         $date = today()->addDay()->format('Y-m-d');
 
-        // RBAC: Customer bị 403 ở /admin/appointments, Staff truy cập được /admin/appointments nhưng bị 403 ở /admin/spa-services
+        // RBAC: Customer & Nhân viên Kho bị 403 ở /admin/appointments, Nhân viên Spa truy cập được /admin/appointments nhưng bị 403 ở /admin/spa-services
         $this->actingAs($customer)->get(route('admin.appointments.index'))->assertForbidden();
+        $this->actingAs($warehouseStaff)->get(route('admin.appointments.index'))->assertForbidden();
         $this->actingAs($staff)->get(route('admin.appointments.index'))->assertOk();
         $this->actingAs($staff)->get(route('admin.spa-services.index'))->assertForbidden();
 

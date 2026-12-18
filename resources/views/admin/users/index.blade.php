@@ -11,7 +11,9 @@
         <select name="role" class="rounded-xl border-gray-300 text-sm focus:border-orange-500 focus:ring-orange-500">
             <option value="">Tất cả vai trò</option>
             <option value="customer" @selected($role === 'customer')>Khách hàng</option>
-            <option value="staff" @selected($role === 'staff')>Nhân viên</option>
+            <option value="staff_spa" @selected($role === 'staff_spa')>Nhân viên Spa</option>
+            <option value="staff_warehouse" @selected($role === 'staff_warehouse')>Nhân viên Kho</option>
+            <option value="staff" @selected($role === 'staff')>Tất cả nhân viên</option>
             <option value="admin" @selected($role === 'admin')>Quản trị viên</option>
         </select>
         <button class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800">Lọc tài khoản</button>
@@ -42,9 +44,13 @@
                                 @else
                                     <form method="POST" action="{{ route('admin.users.role', $user) }}" class="flex items-center gap-2">
                                         @csrf @method('PATCH')
+                                        @php
+                                            $roleKey = $user->accountRoleKey();
+                                        @endphp
                                         <select name="role" class="rounded-lg border-gray-300 py-1.5 text-xs">
-                                            <option value="customer" @selected($user->role === 'customer')>Khách hàng</option>
-                                            <option value="staff" @selected($user->role === 'staff')>Nhân viên</option>
+                                            <option value="customer" @selected($roleKey === 'customer')>Khách hàng</option>
+                                            <option value="staff_spa" @selected($roleKey === 'staff_spa')>Nhân viên Spa</option>
+                                            <option value="staff_warehouse" @selected($roleKey === 'staff_warehouse')>Nhân viên Kho</option>
                                         </select>
                                         <button class="text-xs font-bold text-blue-600 hover:underline">Lưu</button>
                                     </form>

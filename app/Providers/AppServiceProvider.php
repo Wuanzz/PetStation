@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -26,6 +28,10 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        Gate::define('manage-orders', fn (User $user): bool => $user->canAccessOrders());
+        Gate::define('manage-spa-appointments', fn (User $user): bool => $user->canAccessSpaAppointments());
+        Gate::define('view-admin-pets', fn (User $user): bool => $user->canAccessPets());
 
         RateLimiter::for('chat', function (Request $request): array {
             $identity = $request->user()

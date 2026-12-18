@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AssignAppointmentStaffRequest;
 use App\Models\Appointment;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -17,6 +19,8 @@ class AppointmentManagementController extends Controller
 {
     public function index(Request $request): View
     {
+        Gate::authorize('manage-spa-appointments');
+
         $filters = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'],
             'status' => ['nullable', 'in:pending,confirmed,in_progress,completed,cancelled'],
@@ -29,16 +33,16 @@ class AppointmentManagementController extends Controller
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['staff_id'] ?? null, fn ($query, $staffId) => $query->where('staff_id', $staffId))
             ->orderBy('time_slot')->paginate(20)->withQueryString();
-        $staff = User::where('role', 'staff')->where('is_active', true)->orderBy('name')->get();
+        $staff = User::spaStaff()->where('is_active', true)->orderBy('name')->get();
 
         return view('admin.appointments.index', compact('appointments', 'staff', 'filters'));
     }
 
-    public function assign(Request $request, Appointment $appointment): RedirectResponse
+    public function assign(AssignAppointmentStaffRequest $request, Appointment $appointment): RedirectResponse
     {
-        $data = $request->validate(['staff_id' => ['nullable', 'integer', 'exists:users,id']], [
-            'staff_id.exists' => 'Nhân viên được chọn không tồn tại.',
-        ]);
+        Gate::authorize('manage-spa-appointments');
+
+        $data = $request->validated();
         DB::transaction(function () use ($data, $appointment): void {
             $locked = Appointment::with('spaService')->lockForUpdate()->findOrFail($appointment->id);
             if (in_array($locked->status, ['completed', 'cancelled'], true)) {
@@ -54,9 +58,9 @@ class AppointmentManagementController extends Controller
                 return;
             }
 
-            $staff = User::whereKey($staffId)->where('role', 'staff')->where('is_active', true)->lockForUpdate()->first();
+            $staff = User::spaStaff()->whereKey($staffId)->where('is_active', true)->lockForUpdate()->first();
             if (! $staff) {
-                throw ValidationException::withMessages(['staff_id' => 'Chỉ có thể phân công nhân viên đang hoạt động.']);
+                throw ValidationException::withMessages(['staff_id' => 'Chỉ có thể phân công nhân viên Spa đang hoạt động.']);
             }
 
             $start = Carbon::parse($locked->appointment_date->format('Y-m-d').' '.$locked->time_slot);
@@ -90,6 +94,8 @@ class AppointmentManagementController extends Controller
 
     public function updateStatus(Request $request, Appointment $appointment): RedirectResponse
     {
+        Gate::authorize('manage-spa-appointments');
+
         $data = $request->validate(['status' => ['required', 'in:confirmed,in_progress,completed,cancelled']], [
             'status.required' => 'Vui lòng chọn trạng thái mới.',
         ]);
@@ -132,6 +138,8 @@ class AppointmentManagementController extends Controller
 
     public function reconcileDeposit(Appointment $appointment): RedirectResponse
     {
+        Gate::authorize('manage-spa-appointments');
+
         DB::transaction(function () use ($appointment): void {
             $locked = Appointment::lockForUpdate()->findOrFail($appointment->id);
             if ($locked->payment_method !== 'vietqr' || $locked->payment_status !== 'unpaid') {

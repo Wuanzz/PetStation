@@ -22,26 +22,29 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Tạo tài khoản Admin, 2 Staff và 1 Customer
+        // 1. Tạo tài khoản Admin, 2 Staff (Spa & Kho) và 1 Customer
         User::updateOrCreate(['email' => 'admin@petstation.vn'], [
             'name' => 'Quản trị viên PetStation',
             'password' => Hash::make('12345678'),
             'phone' => '0901000001',
-            'role' => 'admin',
+            'role' => User::ROLE_ADMIN,
+            'staff_department' => null,
         ]);
 
         $staff1 = User::updateOrCreate(['email' => 'staff1@petstation.vn'], [
             'name' => 'Nhân viên Spa Lan Anh',
             'password' => Hash::make('12345678'),
             'phone' => '0901000002',
-            'role' => 'staff',
+            'role' => User::ROLE_STAFF,
+            'staff_department' => User::DEPARTMENT_SPA,
         ]);
 
         $staff2 = User::updateOrCreate(['email' => 'staff2@petstation.vn'], [
             'name' => 'Nhân viên Kho Minh Tuấn',
             'password' => Hash::make('12345678'),
             'phone' => '0901000003',
-            'role' => 'staff',
+            'role' => User::ROLE_STAFF,
+            'staff_department' => User::DEPARTMENT_WAREHOUSE,
         ]);
 
         $customer = User::updateOrCreate(['email' => 'customer@petstation.vn'], [
@@ -49,7 +52,8 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('12345678'),
             'phone' => '0909888777',
             'address' => '280 An Dương Vương, Quận 5, TP.HCM',
-            'role' => 'customer',
+            'role' => User::ROLE_CUSTOMER,
+            'staff_department' => null,
         ]);
 
         // 2. Tạo sẵn 1 Hồ sơ thú cưng kèm Pet ảo cho Customer
@@ -133,8 +137,8 @@ class DatabaseSeeder extends Seeder
         SpaServicePrice::updateOrCreate(['spa_service_id' => $spa2->id, 'min_weight_kg' => 5.01, 'max_weight_kg' => 15], ['price' => 450000]);
         SpaServicePrice::updateOrCreate(['spa_service_id' => $spa2->id, 'min_weight_kg' => 15.01, 'max_weight_kg' => 50], ['price' => 620000]);
 
-        // 6. Dữ liệu lịch sử trình diễn cho Dashboard (chỉ tạo khi DB chưa có lịch sử tương ứng)
-        $this->seedDashboardHistory($customer, [$staff1, $staff2], [$p1, $p2, $p3], [$spa1, $spa2]);
+        // 6. Dữ liệu lịch sử trình diễn cho Dashboard (chỉ gán nhân viên Spa cho lịch hẹn Spa)
+        $this->seedDashboardHistory($customer, [$staff1], [$p1, $p2, $p3], [$spa1, $spa2]);
         $this->call(CatalogExpansionSeeder::class);
     }
 
