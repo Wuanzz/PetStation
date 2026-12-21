@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SpaService;
+use App\Support\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,16 +43,36 @@ class SpaServiceController extends Controller
     {
         $data = $this->validatedData($request);
         $image = $request->hasFile('image') ? $request->file('image')->store('spa-services', 'public') : null;
+        $createdService = null;
+
         try {
-            DB::transaction(function () use ($data, $request, $image) {
+            DB::transaction(function () use ($data, $request, $image, &$createdService) {
                 $service = SpaService::create($this->payload($data, $request, null, $image));
                 foreach ($data['prices'] as $price) {
                     $service->prices()->create($price);
                 }
+                $createdService = $service;
             });
         } catch (\Throwable $exception) {
             if ($image) Storage::disk('public')->delete($image);
             throw $exception;
+        }
+
+        if ($createdService instanceof SpaService) {
+            ActivityLogger::log(
+                action: 'spa_service.created',
+                description: "Thêm gói Spa mới: {$createdService->name}",
+                subject: $createdService,
+                properties: [
+                    'new' => [
+                        'name' => $createdService->name,
+                        'duration_minutes' => $createdService->duration_minutes,
+                        'is_active' => (bool) $createdService->is_active,
+                        'prices_count' => count($data['prices']),
+                    ],
+                ],
+                actor: $request->user(),
+            );
         }
 
         return redirect()->route('admin.spa-services.index')->with('success', 'Đã tạo gói Spa và bảng giá.');
@@ -68,6 +89,13 @@ class SpaServiceController extends Controller
         $data = $this->validatedData($request);
         $newImage = $request->hasFile('image') ? $request->file('image')->store('spa-services', 'public') : null;
         $oldImage = $spaService->image;
+        $oldSnapshot = [
+            'name' => $spaService->name,
+            'duration_minutes' => $spaService->duration_minutes,
+            'is_active' => (bool) $spaService->is_active,
+            'prices_count' => $spaService->prices()->count(),
+        ];
+
         try {
             DB::transaction(function () use ($data, $request, $spaService, $newImage) {
                 $spaService->update($this->payload($data, $request, $spaService, $newImage));
@@ -82,13 +110,43 @@ class SpaServiceController extends Controller
         }
         if ($newImage && $oldImage && $oldImage !== $newImage) Storage::disk('public')->delete($oldImage);
 
+        $spaService->refresh();
+
+        ActivityLogger::log(
+            action: 'spa_service.updated',
+            description: "Cập nhật gói Spa: {$spaService->name}",
+            subject: $spaService,
+            properties: [
+                'old' => $oldSnapshot,
+                'new' => [
+                    'name' => $spaService->name,
+                    'duration_minutes' => $spaService->duration_minutes,
+                    'is_active' => (bool) $spaService->is_active,
+                    'prices_count' => count($data['prices']),
+                ],
+            ],
+            actor: $request->user(),
+        );
+
         return redirect()->route('admin.spa-services.index')->with('success', 'Đã cập nhật gói Spa và đồng bộ bảng giá.');
     }
 
     public function destroy(SpaService $spaService): RedirectResponse
     {
         if ($spaService->appointments()->exists()) {
+            $oldActive = (bool) $spaService->is_active;
+
             DB::transaction(fn () => $spaService->update(['is_active' => false]));
+
+            ActivityLogger::log(
+                action: 'spa_service.archived',
+                description: "Ngừng hoạt động gói Spa (đã có lịch hẹn): {$spaService->name}",
+                subject: $spaService,
+                properties: [
+                    'old' => ['is_active' => $oldActive],
+                    'new' => ['is_active' => false],
+                ],
+            );
 
             return back()->with(
                 'warning',
@@ -96,8 +154,21 @@ class SpaServiceController extends Controller
             );
         }
         $image = $spaService->image;
+        $snapshot = [
+            'name' => $spaService->name,
+            'duration_minutes' => $spaService->duration_minutes,
+            'is_active' => (bool) $spaService->is_active,
+        ];
+
         DB::transaction(fn () => $spaService->delete());
         if ($image) Storage::disk('public')->delete($image);
+
+        ActivityLogger::log(
+            action: 'spa_service.deleted',
+            description: "Xóa gói Spa: {$snapshot['name']}",
+            subject: $spaService,
+            properties: ['old' => $snapshot],
+        );
 
         return back()->with('success', 'Đã xóa gói Spa.');
     }

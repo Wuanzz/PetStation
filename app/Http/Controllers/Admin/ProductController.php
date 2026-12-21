@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Support\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -55,18 +56,39 @@ class ProductController extends Controller
             $thumbnail = $request->file('thumbnail')->store('products', 'public');
         }
 
+        $createdProduct = null;
+
         try {
-            DB::transaction(function () use ($data, $request, $thumbnail) {
+            DB::transaction(function () use ($data, $request, $thumbnail, &$createdProduct) {
                 $product = Product::create($this->productPayload($data, $request, null, $thumbnail));
                 foreach ($data['variants'] as $variant) {
                     $product->variants()->create($this->variantPayload($variant));
                 }
+                $createdProduct = $product;
             });
         } catch (\Throwable $exception) {
             if ($thumbnail) {
                 Storage::disk('public')->delete($thumbnail);
             }
             throw $exception;
+        }
+
+        if ($createdProduct instanceof Product) {
+            ActivityLogger::log(
+                action: 'product.created',
+                description: "Thêm sản phẩm mới: {$createdProduct->name}",
+                subject: $createdProduct,
+                properties: [
+                    'new' => [
+                        'name' => $createdProduct->name,
+                        'category_id' => $createdProduct->category_id,
+                        'is_active' => (bool) $createdProduct->is_active,
+                        'is_featured' => (bool) $createdProduct->is_featured,
+                        'variants_count' => count($data['variants']),
+                    ],
+                ],
+                actor: $request->user(),
+            );
         }
 
         return redirect()->route('admin.products.index')->with('success', 'Đã tạo sản phẩm và các biến thể thành công.');
@@ -90,6 +112,13 @@ class ProductController extends Controller
             : null;
         $oldThumbnail = $product->thumbnail;
         $archivedVariantCount = 0;
+        $oldSnapshot = [
+            'name' => $product->name,
+            'category_id' => $product->category_id,
+            'is_active' => (bool) $product->is_active,
+            'is_featured' => (bool) $product->is_featured,
+            'variants_count' => $product->variants()->count(),
+        ];
 
         try {
             DB::transaction(function () use ($data, $request, $product, $newThumbnail, &$archivedVariantCount) {
@@ -128,6 +157,26 @@ class ProductController extends Controller
             Storage::disk('public')->delete($oldThumbnail);
         }
 
+        $product->refresh();
+
+        ActivityLogger::log(
+            action: 'product.updated',
+            description: "Cập nhật sản phẩm: {$product->name}",
+            subject: $product,
+            properties: [
+                'old' => $oldSnapshot,
+                'new' => [
+                    'name' => $product->name,
+                    'category_id' => $product->category_id,
+                    'is_active' => (bool) $product->is_active,
+                    'is_featured' => (bool) $product->is_featured,
+                    'variants_count' => $product->variants()->count(),
+                    'archived_variants' => $archivedVariantCount,
+                ],
+            ],
+            actor: $request->user(),
+        );
+
         $message = $archivedVariantCount > 0
             ? "Đã cập nhật sản phẩm. Có {$archivedVariantCount} biến thể từng phát sinh đơn hàng nên đã được chuyển sang “Ngừng kinh doanh” thay vì xóa."
             : 'Đã cập nhật sản phẩm và đồng bộ biến thể.';
@@ -138,10 +187,22 @@ class ProductController extends Controller
     public function destroy(Product $product)
     {
         if ($product->variants()->whereHas('orderItems')->exists()) {
+            $oldActive = (bool) $product->is_active;
+
             DB::transaction(function () use ($product): void {
                 $product->update(['is_active' => false]);
                 $product->variants()->update(['is_active' => false]);
             });
+
+            ActivityLogger::log(
+                action: 'product.archived',
+                description: "Ngừng kinh doanh sản phẩm (đã có đơn hàng): {$product->name}",
+                subject: $product,
+                properties: [
+                    'old' => ['is_active' => $oldActive],
+                    'new' => ['is_active' => false],
+                ],
+            );
 
             return redirect()->route('admin.products.index')->with(
                 'warning',
@@ -150,12 +211,24 @@ class ProductController extends Controller
         }
 
         $thumbnail = $product->thumbnail;
+        $snapshot = [
+            'name' => $product->name,
+            'category_id' => $product->category_id,
+            'is_active' => (bool) $product->is_active,
+        ];
 
         DB::transaction(fn () => $product->delete());
 
         if ($thumbnail) {
             Storage::disk('public')->delete($thumbnail);
         }
+
+        ActivityLogger::log(
+            action: 'product.deleted',
+            description: "Xóa sản phẩm: {$snapshot['name']}",
+            subject: $product,
+            properties: ['old' => $snapshot],
+        );
 
         return redirect()->route('admin.products.index')->with('success', 'Đã xóa sản phẩm thành công.');
     }

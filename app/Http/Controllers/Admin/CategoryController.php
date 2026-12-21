@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Support\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -55,7 +56,21 @@ class CategoryController extends Controller
             $data['image'] = $request->file('image')->store('categories', 'public');
         }
 
-        Category::create($data);
+        $category = Category::create($data);
+
+        ActivityLogger::log(
+            action: 'category.created',
+            description: "Thêm danh mục mới: {$category->name}",
+            subject: $category,
+            properties: [
+                'new' => [
+                    'name' => $category->name,
+                    'parent_id' => $category->parent_id,
+                    'is_active' => (bool) $category->is_active,
+                ],
+            ],
+            actor: $request->user(),
+        );
 
         return redirect()->route('admin.categories.index')->with('success', 'Đã tạo danh mục thành công.');
     }
@@ -79,11 +94,32 @@ class CategoryController extends Controller
             $data['image'] = $request->file('image')->store('categories', 'public');
         }
 
+        $oldSnapshot = [
+            'name' => $category->name,
+            'parent_id' => $category->parent_id,
+            'is_active' => (bool) $category->is_active,
+        ];
+
         $category->update($data);
 
         if (isset($data['image']) && $oldImage && $oldImage !== $data['image']) {
             Storage::disk('public')->delete($oldImage);
         }
+
+        ActivityLogger::log(
+            action: 'category.updated',
+            description: "Cập nhật danh mục: {$category->name}",
+            subject: $category,
+            properties: [
+                'old' => $oldSnapshot,
+                'new' => [
+                    'name' => $category->name,
+                    'parent_id' => $category->parent_id,
+                    'is_active' => (bool) $category->is_active,
+                ],
+            ],
+            actor: $request->user(),
+        );
 
         return redirect()->route('admin.categories.index')->with('success', 'Đã cập nhật danh mục thành công.');
     }
@@ -95,11 +131,24 @@ class CategoryController extends Controller
         }
 
         $image = $category->image;
+        $snapshot = [
+            'name' => $category->name,
+            'parent_id' => $category->parent_id,
+            'is_active' => (bool) $category->is_active,
+        ];
+
         $category->delete();
 
         if ($image) {
             Storage::disk('public')->delete($image);
         }
+
+        ActivityLogger::log(
+            action: 'category.deleted',
+            description: "Xóa danh mục: {$snapshot['name']}",
+            subject: $category,
+            properties: ['old' => $snapshot],
+        );
 
         return redirect()->route('admin.categories.index')->with('success', 'Đã xóa danh mục thành công.');
     }

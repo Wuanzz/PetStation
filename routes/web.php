@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\PetManagementController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ProductController;
@@ -83,6 +84,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:a
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
         Route::patch('/users/{user}/active', [UserController::class, 'toggleActive'])->name('users.active');
+        Route::get('/logs', [ActivityLogController::class, 'index'])->name('logs.index');
         Route::resource('vouchers', VoucherController::class)->except('show');
         Route::get('/reviews', [ReviewManagementController::class, 'index'])->name('reviews.index');
         Route::patch('/reviews/{review}/toggle', [ReviewManagementController::class, 'toggle'])->name('reviews.toggle');

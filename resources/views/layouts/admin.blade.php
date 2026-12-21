@@ -55,6 +55,7 @@
                     <a href="{{ route('admin.vouchers.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.vouchers.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">🎟️</span><span>Mã giảm giá</span></a>
                     <a href="{{ route('admin.reviews.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.reviews.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">⭐</span><span>Kiểm duyệt đánh giá</span></a>
                     <a href="{{ route('admin.users.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.users.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">👥</span><span>Tài khoản & phân quyền</span></a>
+                    <a href="{{ route('admin.logs.index') }}" class="{{ $navClass }} {{ request()->routeIs('admin.logs.*') ? $activeClass : $idleClass }}"><span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10">📋</span><span>Nhật ký Logs</span></a>
                 </div>
             @endif
         </nav>

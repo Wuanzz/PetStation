@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Appointment;
 use App\Models\Order;
+use App\Support\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -278,6 +279,9 @@ class VietQrWebhookService
             return ['status' => 'underpayment', 'message' => 'Insufficient transfer amount'];
         }
 
+        $oldPaymentStatus = $order->payment_status;
+        $oldOrderStatus = $order->order_status;
+
         $order->payment_status = 'paid';
         if ($tx['transaction_ref'] !== null) {
             $order->payment_transaction_ref = $tx['transaction_ref'];
@@ -286,6 +290,35 @@ class VietQrWebhookService
             $order->order_status = 'confirmed';
         }
         $order->save();
+
+        $actorName = $tx['source'] === 'casso'
+            ? 'Hệ thống (Casso Webhook)'
+            : 'Hệ thống (SePay Webhook)';
+
+        ActivityLogger::system(
+            action: 'payment.vietqr_webhook_reconciled',
+            description: sprintf(
+                'Tự động đối soát VietQR đơn hàng %s (%s₫)',
+                $order->order_code,
+                number_format($tx['amount'], 0, ',', '.')
+            ),
+            subject: $order,
+            properties: [
+                'provider' => $tx['source'],
+                'order_code' => $order->order_code,
+                'amount' => $tx['amount'],
+                'transaction_ref' => $tx['transaction_ref'],
+                'old' => [
+                    'payment_status' => $oldPaymentStatus,
+                    'order_status' => $oldOrderStatus,
+                ],
+                'new' => [
+                    'payment_status' => $order->payment_status,
+                    'order_status' => $order->order_status,
+                ],
+            ],
+            actorName: $actorName,
+        );
 
         Log::info('VietQR webhook confirmed order payment', [
             'order_code' => $order->order_code,
@@ -339,6 +372,8 @@ class VietQrWebhookService
             return ['status' => 'underpayment', 'message' => 'Insufficient transfer amount'];
         }
 
+        $oldPaymentStatus = $appointment->payment_status;
+
         $appointment->payment_status = 'deposited';
         if ($tx['transaction_ref'] !== null) {
             $appointment->payment_transaction_ref = $tx['transaction_ref'];
@@ -357,6 +392,29 @@ class VietQrWebhookService
                 number_format($tx['amount'], 0, ',', '.')
             ),
         ]);
+
+        $actorName = $tx['source'] === 'casso'
+            ? 'Hệ thống (Casso Webhook)'
+            : 'Hệ thống (SePay Webhook)';
+
+        ActivityLogger::system(
+            action: 'payment.vietqr_webhook_reconciled',
+            description: sprintf(
+                'Tự động đối soát cọc VietQR lịch hẹn %s (%s₫)',
+                $appointment->booking_code,
+                number_format($tx['amount'], 0, ',', '.')
+            ),
+            subject: $appointment,
+            properties: [
+                'provider' => $tx['source'],
+                'booking_code' => $appointment->booking_code,
+                'amount' => $tx['amount'],
+                'transaction_ref' => $tx['transaction_ref'],
+                'old' => ['payment_status' => $oldPaymentStatus],
+                'new' => ['payment_status' => $appointment->payment_status],
+            ],
+            actorName: $actorName,
+        );
 
         Log::info('VietQR webhook confirmed appointment deposit', [
             'booking_code' => $appointment->booking_code,

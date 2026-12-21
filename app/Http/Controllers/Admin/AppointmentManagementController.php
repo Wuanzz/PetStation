@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AssignAppointmentStaffRequest;
 use App\Models\Appointment;
 use App\Models\User;
+use App\Support\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -43,11 +44,16 @@ class AppointmentManagementController extends Controller
         Gate::authorize('manage-spa-appointments');
 
         $data = $request->validated();
-        DB::transaction(function () use ($data, $appointment): void {
-            $locked = Appointment::with('spaService')->lockForUpdate()->findOrFail($appointment->id);
+        $audit = null;
+
+        DB::transaction(function () use ($data, $appointment, &$audit): void {
+            $locked = Appointment::with(['spaService', 'staff'])->lockForUpdate()->findOrFail($appointment->id);
             if (in_array($locked->status, ['completed', 'cancelled'], true)) {
                 throw ValidationException::withMessages(['staff_id' => 'Không thể phân công lại lịch đã kết thúc.']);
             }
+
+            $oldStaffId = $locked->staff_id;
+            $oldStaffName = $locked->staff?->name;
 
             $staffId = $data['staff_id'] ?? null;
             if ($staffId === null) {
@@ -55,6 +61,13 @@ class AppointmentManagementController extends Controller
                     throw ValidationException::withMessages(['staff_id' => 'Không thể bỏ phân công nhân viên khi lịch đang trong quá trình chăm sóc.']);
                 }
                 $locked->update(['staff_id' => null]);
+                $audit = [
+                    'booking_code' => $locked->booking_code,
+                    'old_staff_id' => $oldStaffId,
+                    'old_staff_name' => $oldStaffName,
+                    'new_staff_id' => null,
+                    'new_staff_name' => null,
+                ];
                 return;
             }
 
@@ -87,7 +100,38 @@ class AppointmentManagementController extends Controller
             }
 
             $locked->update(['staff_id' => $staffId]);
+            $audit = [
+                'booking_code' => $locked->booking_code,
+                'old_staff_id' => $oldStaffId,
+                'old_staff_name' => $oldStaffName,
+                'new_staff_id' => $staff->id,
+                'new_staff_name' => $staff->name,
+            ];
         }, 3);
+
+        if ($audit !== null && $audit['old_staff_id'] !== $audit['new_staff_id']) {
+            $description = $audit['new_staff_id'] !== null
+                ? "Phân công nhân viên {$audit['new_staff_name']} phụ trách lịch hẹn {$audit['booking_code']}"
+                : "Bỏ phân công nhân viên cho lịch hẹn {$audit['booking_code']}";
+
+            ActivityLogger::log(
+                action: 'appointment.staff_assigned',
+                description: $description,
+                subject: $appointment,
+                properties: [
+                    'booking_code' => $audit['booking_code'],
+                    'old' => [
+                        'staff_id' => $audit['old_staff_id'],
+                        'staff_name' => $audit['old_staff_name'],
+                    ],
+                    'new' => [
+                        'staff_id' => $audit['new_staff_id'],
+                        'staff_name' => $audit['new_staff_name'],
+                    ],
+                ],
+                actor: $request->user(),
+            );
+        }
 
         return back()->with('success', 'Đã cập nhật nhân viên phụ trách.');
     }
@@ -99,7 +143,9 @@ class AppointmentManagementController extends Controller
         $data = $request->validate(['status' => ['required', 'in:confirmed,in_progress,completed,cancelled']], [
             'status.required' => 'Vui lòng chọn trạng thái mới.',
         ]);
-        DB::transaction(function () use ($appointment, $data) {
+        $audit = null;
+
+        DB::transaction(function () use ($appointment, $data, &$audit) {
             $locked = Appointment::lockForUpdate()->findOrFail($appointment->id);
             $allowed = [
                 'pending' => ['confirmed', 'cancelled'],
@@ -114,6 +160,9 @@ class AppointmentManagementController extends Controller
             if ($data['status'] === 'in_progress' && ! $locked->staff_id) {
                 throw ValidationException::withMessages(['status' => 'Vui lòng phân công nhân viên trước khi bắt đầu chăm sóc.']);
             }
+            $oldStatus = $locked->status;
+            $oldPaymentStatus = $locked->payment_status;
+
             $payload = ['status' => $data['status']];
             if ($data['status'] === 'cancelled' && $locked->payment_status === 'deposited') {
                 $note = 'Lịch hẹn đã bị nhân viên hủy. Tiền cọc đã đối soát đang chờ xử lý hoàn cọc; hệ thống không tự động hoàn tiền.';
@@ -131,16 +180,55 @@ class AppointmentManagementController extends Controller
                 $payload['payment_status'] = 'paid';
             }
             $locked->update($payload);
+
+            $audit = [
+                'booking_code' => $locked->booking_code,
+                'old_status' => $oldStatus,
+                'old_payment_status' => $oldPaymentStatus,
+                'new_status' => $locked->status,
+                'new_payment_status' => $locked->payment_status,
+            ];
         });
+
+        if ($audit !== null) {
+            $statusLabels = [
+                'pending' => 'Chờ xác nhận',
+                'confirmed' => 'Đã xác nhận',
+                'in_progress' => 'Đang chăm sóc',
+                'completed' => 'Hoàn tất',
+                'cancelled' => 'Đã hủy',
+            ];
+            $fromLabel = $statusLabels[$audit['old_status']] ?? $audit['old_status'];
+            $toLabel = $statusLabels[$audit['new_status']] ?? $audit['new_status'];
+
+            ActivityLogger::log(
+                action: 'appointment.status_updated',
+                description: "Cập nhật trạng thái lịch hẹn {$audit['booking_code']}: {$fromLabel} -> {$toLabel}",
+                subject: $appointment,
+                properties: [
+                    'booking_code' => $audit['booking_code'],
+                    'old' => [
+                        'status' => $audit['old_status'],
+                        'payment_status' => $audit['old_payment_status'],
+                    ],
+                    'new' => [
+                        'status' => $audit['new_status'],
+                        'payment_status' => $audit['new_payment_status'],
+                    ],
+                ],
+                actor: $request->user(),
+            );
+        }
 
         return back()->with('success', 'Đã cập nhật trạng thái lịch hẹn.');
     }
 
-    public function reconcileDeposit(Appointment $appointment): RedirectResponse
+    public function reconcileDeposit(Request $request, Appointment $appointment): RedirectResponse
     {
         Gate::authorize('manage-spa-appointments');
+        $audit = null;
 
-        DB::transaction(function () use ($appointment): void {
+        DB::transaction(function () use ($appointment, &$audit): void {
             $locked = Appointment::lockForUpdate()->findOrFail($appointment->id);
             if ($locked->payment_method !== 'vietqr' || $locked->payment_status !== 'unpaid') {
                 throw ValidationException::withMessages(['payment_status' => 'Lịch hẹn này không ở trạng thái chờ đối soát VietQR.']);
@@ -148,6 +236,8 @@ class AppointmentManagementController extends Controller
             if ($locked->status === 'cancelled') {
                 throw ValidationException::withMessages(['payment_status' => 'Không thể xác nhận cọc cho lịch đã hủy.']);
             }
+
+            $oldPaymentStatus = $locked->payment_status;
 
             $locked->paymentEvents()->create([
                 'actor_id' => Auth::id(),
@@ -157,7 +247,29 @@ class AppointmentManagementController extends Controller
                 'note' => 'Nhân viên đã đối soát và xác nhận nhận tiền cọc VietQR.',
             ]);
             $locked->update(['payment_status' => 'deposited']);
+
+            $audit = [
+                'booking_code' => $locked->booking_code,
+                'deposit_amount' => (int) $locked->deposit_amount,
+                'old_payment_status' => $oldPaymentStatus,
+                'new_payment_status' => $locked->payment_status,
+            ];
         }, 3);
+
+        if ($audit !== null) {
+            ActivityLogger::log(
+                action: 'payment.vietqr_deposit_reconciled',
+                description: "Đối soát thủ công cọc VietQR lịch hẹn {$audit['booking_code']}",
+                subject: $appointment,
+                properties: [
+                    'booking_code' => $audit['booking_code'],
+                    'deposit_amount' => $audit['deposit_amount'],
+                    'old' => ['payment_status' => $audit['old_payment_status']],
+                    'new' => ['payment_status' => $audit['new_payment_status']],
+                ],
+                actor: $request->user(),
+            );
+        }
 
         return back()->with('success', 'Đã đối soát và xác nhận tiền cọc VietQR.');
     }

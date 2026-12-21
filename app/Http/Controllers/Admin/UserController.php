@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -64,7 +65,34 @@ class UserController extends Controller
             default => ['role' => User::ROLE_CUSTOMER, 'staff_department' => null],
         };
 
+        $oldRole = $user->role;
+        $oldDepartment = $user->staff_department;
+        $oldRoleLabel = $user->roleLabel();
+
         $user->update($payload);
+
+        if ($oldRole !== $user->role || $oldDepartment !== $user->staff_department) {
+            $newRoleLabel = $user->roleLabel();
+
+            ActivityLogger::log(
+                action: 'user.role_updated',
+                description: "Cập nhật vai trò tài khoản {$user->name} ({$user->email}): {$oldRoleLabel} -> {$newRoleLabel}",
+                subject: $user,
+                properties: [
+                    'old' => [
+                        'role' => $oldRole,
+                        'staff_department' => $oldDepartment,
+                        'label' => $oldRoleLabel,
+                    ],
+                    'new' => [
+                        'role' => $user->role,
+                        'staff_department' => $user->staff_department,
+                        'label' => $newRoleLabel,
+                    ],
+                ],
+                actor: $request->user(),
+            );
+        }
 
         return back()->with('success', "Đã cập nhật vai trò của {$user->name}.");
     }
@@ -75,8 +103,20 @@ class UserController extends Controller
             return back()->with('error', 'Bạn không thể tự khóa tài khoản đang đăng nhập.');
         }
 
+        $oldActive = (bool) $user->is_active;
         $user->update(['is_active' => ! $user->is_active]);
         $status = $user->is_active ? 'mở khóa' : 'khóa';
+
+        ActivityLogger::log(
+            action: 'user.status_toggled',
+            description: ($user->is_active ? 'Mở khóa' : 'Khóa')." tài khoản {$user->name} ({$user->email})",
+            subject: $user,
+            properties: [
+                'old' => ['is_active' => $oldActive],
+                'new' => ['is_active' => (bool) $user->is_active],
+            ],
+            actor: $request->user(),
+        );
 
         return back()->with('success', "Đã {$status} tài khoản {$user->name}.");
     }

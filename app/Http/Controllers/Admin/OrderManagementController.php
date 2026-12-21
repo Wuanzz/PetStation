@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\OrderLifecycleService;
+use App\Support\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -72,16 +73,69 @@ class OrderManagementController extends Controller
             'order_status.in' => 'Trạng thái đơn hàng không hợp lệ.',
         ]);
 
-        $this->lifecycle->transition($order, $data['order_status']);
+        $oldOrderStatus = $order->order_status;
+        $oldPaymentStatus = $order->payment_status;
+
+        $updatedOrder = $this->lifecycle->transition($order, $data['order_status']);
+
+        $statusLabels = [
+            'pending' => 'Chờ xác nhận',
+            'confirmed' => 'Đã xác nhận',
+            'shipping' => 'Đang giao',
+            'completed' => 'Hoàn thành',
+            'cancelled' => 'Đã hủy',
+        ];
+        $fromLabel = $statusLabels[$oldOrderStatus] ?? $oldOrderStatus;
+        $toLabel = $statusLabels[$updatedOrder->order_status] ?? $updatedOrder->order_status;
+
+        ActivityLogger::log(
+            action: 'order.status_updated',
+            description: "Cập nhật trạng thái đơn hàng {$updatedOrder->order_code}: {$fromLabel} -> {$toLabel}",
+            subject: $updatedOrder,
+            properties: [
+                'order_code' => $updatedOrder->order_code,
+                'old' => [
+                    'order_status' => $oldOrderStatus,
+                    'payment_status' => $oldPaymentStatus,
+                ],
+                'new' => [
+                    'order_status' => $updatedOrder->order_status,
+                    'payment_status' => $updatedOrder->payment_status,
+                ],
+            ],
+            actor: $request->user(),
+        );
 
         return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');
     }
 
-    public function reconcileVietQr(Order $order): RedirectResponse
+    public function reconcileVietQr(Request $request, Order $order): RedirectResponse
     {
         Gate::authorize('manage-orders');
 
-        $this->lifecycle->reconcileVietQr($order);
+        $oldPaymentStatus = $order->payment_status;
+        $oldOrderStatus = $order->order_status;
+
+        $updatedOrder = $this->lifecycle->reconcileVietQr($order);
+
+        ActivityLogger::log(
+            action: 'payment.vietqr_reconciled',
+            description: "Đối soát thủ công VietQR đơn hàng {$updatedOrder->order_code}",
+            subject: $updatedOrder,
+            properties: [
+                'order_code' => $updatedOrder->order_code,
+                'amount' => (int) $updatedOrder->total_amount,
+                'old' => [
+                    'payment_status' => $oldPaymentStatus,
+                    'order_status' => $oldOrderStatus,
+                ],
+                'new' => [
+                    'payment_status' => $updatedOrder->payment_status,
+                    'order_status' => $updatedOrder->order_status,
+                ],
+            ],
+            actor: $request->user(),
+        );
 
         return back()->with('success', 'Đã xác nhận nhận tiền VietQR và đối soát đơn hàng.');
     }
