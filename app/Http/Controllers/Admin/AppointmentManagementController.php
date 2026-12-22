@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AssignAppointmentStaffRequest;
 use App\Models\Appointment;
 use App\Models\User;
+use App\Services\SpaReminderService;
 use App\Support\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -272,5 +273,35 @@ class AppointmentManagementController extends Controller
         }
 
         return back()->with('success', 'Đã đối soát và xác nhận tiền cọc VietQR.');
+    }
+
+    public function sendReminders(Request $request, SpaReminderService $reminderService): RedirectResponse
+    {
+        Gate::authorize('manage-spa-appointments');
+
+        $summary = $reminderService->sendUpcomingReminders();
+
+        $description = $summary['sent'] > 0
+            ? "Kích hoạt gửi nhắc lịch Spa thủ công cho {$summary['sent']} lịch hẹn (".implode(', ', $summary['booking_codes']).')'
+            : 'Kích hoạt kiểm tra nhắc lịch Spa thủ công: không có lịch hẹn cần nhắc trong 24 giờ tới';
+
+        ActivityLogger::log(
+            action: 'appointment.reminders_sent',
+            description: $description,
+            properties: [
+                'sent_count' => $summary['sent'],
+                'notified_count' => $summary['notified'],
+                'emailed_count' => $summary['emailed'],
+                'mail_failed_count' => $summary['mail_failed'],
+                'booking_codes' => $summary['booking_codes'],
+            ],
+            actor: $request->user(),
+        );
+
+        if ($summary['sent'] === 0) {
+            return back()->with('success', 'Đã kiểm tra lịch hẹn: hiện không có lịch Spa đã xác nhận nào trong 24 giờ tới cần nhắc.');
+        }
+
+        return back()->with('success', "Đã gửi nhắc lịch Spa cho {$summary['sent']} lịch hẹn sắp tới.");
     }
 }

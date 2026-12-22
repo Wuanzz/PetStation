@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\SpaServiceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\HomeController;
+use App\Http\Controllers\Client\NotificationController;
 use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\Client\SitemapController;
 use App\Http\Controllers\Client\CartController;
@@ -75,6 +76,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_active', 'role:a
     Route::middleware('department:spa')->group(function () {
         Route::get('/pets', [PetManagementController::class, 'index'])->name('pets.index');
         Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
+        Route::post('/appointments/send-reminders', [AppointmentManagementController::class, 'sendReminders'])->name('appointments.send-reminders');
         Route::patch('/appointments/{appointment}/assign', [AppointmentManagementController::class, 'assign'])->name('appointments.assign');
         Route::patch('/appointments/{appointment}/status', [AppointmentManagementController::class, 'updateStatus'])->name('appointments.status');
         Route::patch('/appointments/{appointment}/reconcile-deposit', [AppointmentManagementController::class, 'reconcileDeposit'])->name('appointments.reconcile-deposit');
@@ -125,6 +127,8 @@ Route::middleware(['auth', 'is_active'])->group(function () {
     Route::get('/spa/appointments/{appointment:booking_code}/payment-status', [SpaBookingController::class, 'paymentStatus'])->name('spa.appointments.payment-status');
     Route::get('/my-appointments', [SpaBookingController::class, 'appointments'])->name('my-appointments.index');
     Route::patch('/my-appointments/{bookingCode}/cancel', [SpaBookingController::class, 'cancel'])->name('my-appointments.cancel');
+    Route::patch('/my-notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('my-notifications.read-all');
+    Route::patch('/my-notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('my-notifications.read');
     Route::get('/my-orders', [OrderController::class, 'index'])->name('my-orders.index');
     Route::get('/my-orders/{orderCode}', [OrderController::class, 'show'])->name('my-orders.show');
     Route::get('/orders/{order:order_code}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');

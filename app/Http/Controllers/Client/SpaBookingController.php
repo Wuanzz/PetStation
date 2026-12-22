@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\SpaService;
 use App\Models\SpaServicePrice;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\VietQrService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -181,7 +182,19 @@ class SpaBookingController extends Controller
             ->orderByDesc('appointment_date')->orderByDesc('time_slot')
             ->paginate(10)->withQueryString();
 
-        return view('client.spa.appointments', compact('appointments', 'status'));
+        $notifications = UserNotification::query()
+            ->where('user_id', Auth::id())
+            ->latest('created_at')
+            ->latest('id')
+            ->take(10)
+            ->get();
+
+        $unreadNotificationCount = UserNotification::query()
+            ->where('user_id', Auth::id())
+            ->unread()
+            ->count();
+
+        return view('client.spa.appointments', compact('appointments', 'status', 'notifications', 'unreadNotificationCount'));
     }
 
     public function cancel(string $bookingCode): RedirectResponse

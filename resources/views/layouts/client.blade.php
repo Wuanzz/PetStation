@@ -38,9 +38,17 @@
     @stack('head')
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 font-sans text-slate-800 antialiased">
-    @php $cartCount = app(\App\Services\CartService::class)->details()['count']; @endphp
+    @php
+        $cartCount = app(\App\Services\CartService::class)->details()['count'];
+        $unreadNotificationsCount = Auth::check()
+            ? \App\Models\UserNotification::where('user_id', Auth::id())->unread()->count()
+            : 0;
+        $headerNotifications = Auth::check()
+            ? \App\Models\UserNotification::where('user_id', Auth::id())->latest('created_at')->latest('id')->take(5)->get()
+            : collect();
+    @endphp
 
-    <header x-data="{ mobileOpen: false, accountOpen: false }" x-on:click.outside="mobileOpen = false; accountOpen = false" x-on:keydown.escape.window="mobileOpen = false; accountOpen = false" class="sticky top-0 z-40 border-b border-white/70 bg-white/85 shadow-sm backdrop-blur-xl">
+    <header x-data="{ mobileOpen: false, accountOpen: false, notifOpen: false }" x-on:click.outside="mobileOpen = false; accountOpen = false; notifOpen = false" x-on:keydown.escape.window="mobileOpen = false; accountOpen = false; notifOpen = false" class="sticky top-0 z-40 border-b border-white/70 bg-white/85 shadow-sm backdrop-blur-xl">
         <div class="mx-auto flex min-h-20 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2" aria-label="PetStation - Trang chủ">
                 <span class="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 text-xl text-white shadow-lg shadow-orange-200">🐾</span>
@@ -67,8 +75,65 @@
             </a>
 
             @auth
+                <div class="relative">
+                    <button type="button" x-on:click="notifOpen = !notifOpen; accountOpen = false" class="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700" :aria-expanded="notifOpen" aria-label="Thông báo nhắc lịch ({{ $unreadNotificationsCount }} chưa đọc)">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        @if($unreadNotificationsCount > 0)
+                            <span class="absolute -right-2 -top-2 grid min-h-5 min-w-5 place-items-center rounded-full bg-teal-600 px-1 text-[10px] font-black text-white ring-2 ring-white">{{ $unreadNotificationsCount > 99 ? '99+' : $unreadNotificationsCount }}</span>
+                        @endif
+                    </button>
+
+                    <div x-cloak x-show="notifOpen" x-transition.origin.top.right x-on:click.outside="notifOpen = false" class="absolute right-0 mt-3 w-80 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl shadow-slate-900/10 sm:w-96">
+                        <div class="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-black text-slate-900">Thông báo nhắc lịch</span>
+                                @if($unreadNotificationsCount > 0)
+                                    <span class="rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-black text-teal-800">{{ $unreadNotificationsCount }} mới</span>
+                                @endif
+                            </div>
+                            @if($unreadNotificationsCount > 0)
+                                <form method="POST" action="{{ route('my-notifications.read-all') }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="text-xs font-bold text-teal-700 hover:text-teal-800">Đọc tất cả</button>
+                                </form>
+                            @endif
+                        </div>
+
+                        <div class="max-h-80 divide-y divide-stone-100 overflow-y-auto">
+                            @forelse($headerNotifications as $notification)
+                                <div class="px-4 py-3 {{ $notification->isRead() ? 'bg-white' : 'bg-teal-50/50' }}">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <p class="text-xs font-black text-slate-900">{{ $notification->title }}</p>
+                                        @if(! $notification->isRead())
+                                            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-teal-600" aria-hidden="true"></span>
+                                        @endif
+                                    </div>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ $notification->message }}</p>
+                                    <div class="mt-2 flex items-center justify-between gap-2">
+                                        <span class="text-[11px] text-stone-400">{{ $notification->created_at?->diffForHumans() }}</span>
+                                        @if(! $notification->isRead())
+                                            <form method="POST" action="{{ route('my-notifications.read', $notification) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-teal-700">Đánh dấu đã đọc</button>
+                                            </form>
+                                        @else
+                                            <span class="text-[11px] font-semibold text-stone-400">Đã đọc</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="px-4 py-6 text-center text-xs text-stone-500">Chưa có thông báo nhắc lịch Spa nào.</div>
+                            @endforelse
+                        </div>
+
+                        <a href="{{ route('my-appointments.index') }}" class="block border-t border-stone-100 bg-stone-50 px-4 py-2.5 text-center text-xs font-black text-teal-700 transition hover:bg-teal-50">Xem tất cả lịch hẹn Spa →</a>
+                    </div>
+                </div>
+
                 <div class="relative hidden sm:block">
-                    <button type="button" x-on:click="accountOpen = !accountOpen" x-on:keydown.escape.window="accountOpen = false" class="flex h-11 items-center gap-2 rounded-xl bg-slate-900 px-3 text-sm font-bold text-white transition hover:bg-slate-800" :aria-expanded="accountOpen">
+                    <button type="button" x-on:click="accountOpen = !accountOpen; notifOpen = false" x-on:keydown.escape.window="accountOpen = false" class="flex h-11 items-center gap-2 rounded-xl bg-slate-900 px-3 text-sm font-bold text-white transition hover:bg-slate-800" :aria-expanded="accountOpen">
                         <span class="grid h-7 w-7 place-items-center rounded-lg bg-orange-500 text-xs">{{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}</span>
                         <span class="hidden max-w-28 truncate xl:block">{{ Auth::user()->name }}</span>
                         <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
@@ -97,7 +162,7 @@
                 <a href="{{ route('home') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Trang chủ</a><a href="{{ route('shop.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Cửa hàng</a><a href="{{ route('spa.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-teal-50 hover:text-teal-700">Dịch vụ Spa</a>
                 @auth
                     <div class="my-2 rounded-xl bg-stone-50 px-3 py-3"><p class="truncate font-black text-slate-900">{{ Auth::user()->name }}</p><p class="mt-0.5 truncate text-xs font-normal text-stone-500">{{ Auth::user()->email }}</p></div>
-                    <a href="{{ route('my-pets.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Hồ sơ thú cưng</a><a href="{{ route('my-orders.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Đơn hàng của tôi</a><a href="{{ route('my-appointments.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Lịch hẹn Spa</a>
+                    <a href="{{ route('my-pets.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Hồ sơ thú cưng</a><a href="{{ route('my-orders.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Đơn hàng của tôi</a><a href="{{ route('my-appointments.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2.5 hover:bg-stone-50"><span>Lịch hẹn Spa</span>@if($unreadNotificationsCount > 0)<span class="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-black text-white">{{ $unreadNotificationsCount }} mới</span>@endif</a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))<a href="{{ route('admin.dashboard') }}" class="rounded-xl px-3 py-2.5 font-bold text-teal-700 hover:bg-teal-50">Trang quản trị</a>@endif
                     <form method="POST" action="{{ route('logout') }}">@csrf<button class="w-full rounded-xl px-3 py-2.5 text-left text-red-600 hover:bg-red-50">Đăng xuất</button></form>
                 @else

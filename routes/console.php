@@ -30,3 +30,4 @@ Artisan::command('orders:expire-vnpay', function (OrderLifecycleService $lifecyc
 })->purpose('Hủy đơn VNPay chưa thanh toán quá hạn và hoàn kho/voucher đúng một lần');
 
 Schedule::command('orders:expire-vnpay')->everyMinute()->withoutOverlapping();
+Schedule::command('spa:send-reminders')->hourly()->withoutOverlapping();

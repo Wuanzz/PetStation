@@ -76,6 +76,7 @@ class ActivityLog extends Model
             'payment.vietqr_deposit_reconciled' => 'Đối soát cọc Spa VietQR',
             'appointment.staff_assigned' => 'Phân công nhân viên Spa',
             'appointment.status_updated' => 'Cập nhật trạng thái lịch Spa',
+            'appointment.reminders_sent' => 'Gửi nhắc lịch Spa',
             'product.created' => 'Thêm sản phẩm',
             'product.updated' => 'Cập nhật sản phẩm',
             'product.archived' => 'Ngừng kinh doanh sản phẩm',

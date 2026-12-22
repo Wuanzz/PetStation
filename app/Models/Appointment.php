@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class Appointment extends Model
@@ -23,6 +24,7 @@ class Appointment extends Model
         'refund_status',
         'refund_note',
         'status',
+        'reminder_sent_at',
     ];
 
     protected function casts(): array
@@ -32,6 +34,7 @@ class Appointment extends Model
             'total_price' => 'decimal:0',
             'deposit_amount' => 'decimal:0',
             'payment_claimed_at' => 'datetime',
+            'reminder_sent_at' => 'datetime',
         ];
     }
 
@@ -62,5 +65,15 @@ class Appointment extends Model
     public function paymentEvents()
     {
         return $this->hasMany(AppointmentPaymentEvent::class);
+    }
+
+    public function userNotifications()
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
+    public function appointmentAt(): Carbon
+    {
+        return Carbon::parse($this->appointment_date->format('Y-m-d').' '.trim((string) $this->time_slot));
     }
 }
