@@ -25,6 +25,7 @@ class Appointment extends Model
         'refund_note',
         'status',
         'reminder_sent_at',
+        'reminder_2h_sent_at',
     ];
 
     protected function casts(): array
@@ -35,6 +36,7 @@ class Appointment extends Model
             'deposit_amount' => 'decimal:0',
             'payment_claimed_at' => 'datetime',
             'reminder_sent_at' => 'datetime',
+            'reminder_2h_sent_at' => 'datetime',
         ];
     }
 

@@ -13,16 +13,21 @@ class SpaAppointmentReminderMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Appointment $appointment)
+    public string $milestone;
+
+    public function __construct(public Appointment $appointment, string $milestone = '24h')
     {
+        $this->milestone = $milestone === '2h' ? '2h' : '24h';
         $this->appointment->loadMissing(['user', 'pet', 'spaService']);
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(
-            subject: "[PetStation] Nhắc lịch Spa sắp tới - {$this->appointment->booking_code}",
-        );
+        $subject = $this->milestone === '2h'
+            ? "[PetStation] Còn chưa đầy 2 giờ đến lịch Spa - {$this->appointment->booking_code}"
+            : "[PetStation] Nhắc lịch Spa sắp tới - {$this->appointment->booking_code}";
+
+        return new Envelope(subject: $subject);
     }
 
     public function content(): Content
@@ -31,6 +36,8 @@ class SpaAppointmentReminderMail extends Mailable
             view: 'emails.spa-appointment-reminder',
             with: [
                 'appointment' => $this->appointment,
+                'milestone' => $this->milestone,
+                'isUrgent2h' => $this->milestone === '2h',
                 'customerName' => $this->appointment->user?->name ?? 'Quý khách',
                 'petName' => $this->appointment->pet?->name ?? 'Thú cưng của bạn',
                 'serviceName' => $this->appointment->spaService?->name ?? 'Dịch vụ Spa PetStation',

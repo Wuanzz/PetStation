@@ -10,6 +10,8 @@ class UserNotification extends Model
 {
     public const TYPE_SPA_REMINDER = 'spa_reminder';
 
+    public const TYPE_SPA_REMINDER_2H = 'spa_reminder_2h';
+
     public const UPDATED_AT = null;
 
     protected $fillable = [

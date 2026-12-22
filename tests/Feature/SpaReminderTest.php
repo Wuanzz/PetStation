@@ -313,6 +313,174 @@ class SpaReminderTest extends TestCase
         $this->assertSame('0 * * * *', $event->expression);
     }
 
+    public function test_two_stage_reminders_send_24h_first_then_2h_without_duplicates(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 22, 8, 0, 0, 'Asia/Ho_Chi_Minh'));
+        Mail::fake();
+
+        $customer = User::factory()->create([
+            'name' => 'Lan Phương',
+            'email' => 'lanphuong@example.com',
+            'role' => User::ROLE_CUSTOMER,
+            'is_active' => true,
+        ]);
+        $pet = $this->createPet($customer, 'Pudding');
+        $service = $this->createSpaService('Spa Toàn Diện');
+
+        // Còn 10 giờ (08:00 -> 18:00)
+        $appointment = $this->createAppointment($customer, $pet, $service, [
+            'booking_code' => 'SPA-2STAGE-01',
+            'appointment_date' => '2026-12-22',
+            'time_slot' => '18:00',
+            'status' => 'confirmed',
+        ]);
+
+        // Lần 1 (còn 10h): chỉ gửi mốc 24h
+        $this->artisan('spa:send-reminders')
+            ->expectsOutputToContain('Mốc 24h: 1, Mốc 2h: 0')
+            ->assertSuccessful();
+
+        $appointment->refresh();
+        $this->assertNotNull($appointment->reminder_sent_at);
+        $this->assertNull($appointment->reminder_2h_sent_at);
+        Mail::assertSentTimes(SpaAppointmentReminderMail::class, 1);
+        Mail::assertSent(SpaAppointmentReminderMail::class, fn (SpaAppointmentReminderMail $mail): bool => $mail->appointment->is($appointment) && $mail->milestone === '24h');
+        $this->assertSame(1, UserNotification::where('appointment_id', $appointment->id)->count());
+        $this->assertDatabaseHas('user_notifications', [
+            'appointment_id' => $appointment->id,
+            'type' => UserNotification::TYPE_SPA_REMINDER,
+        ]);
+
+        // Tiến sát còn 1.5 giờ (16:30 -> 18:00)
+        Carbon::setTestNow(Carbon::create(2026, 12, 22, 16, 30, 0, 'Asia/Ho_Chi_Minh'));
+
+        $this->artisan('spa:send-reminders')
+            ->expectsOutputToContain('Mốc 24h: 0, Mốc 2h: 1')
+            ->assertSuccessful();
+
+        $appointment->refresh();
+        $this->assertNotNull($appointment->reminder_sent_at);
+        $this->assertNotNull($appointment->reminder_2h_sent_at);
+        Mail::assertSentTimes(SpaAppointmentReminderMail::class, 2);
+        Mail::assertSent(SpaAppointmentReminderMail::class, fn (SpaAppointmentReminderMail $mail): bool => $mail->appointment->is($appointment) && $mail->milestone === '2h');
+
+        $rendered2h = (new SpaAppointmentReminderMail($appointment->fresh(['user', 'pet', 'spaService']), '2h'))->render();
+        $this->assertStringContainsString('Còn chưa đầy', $rendered2h);
+        $this->assertStringContainsString('2 giờ', $rendered2h);
+        $this->assertStringContainsString('10–15 phút', $rendered2h);
+
+        $this->assertSame(2, UserNotification::where('appointment_id', $appointment->id)->count());
+        $this->assertDatabaseHas('user_notifications', [
+            'appointment_id' => $appointment->id,
+            'type' => UserNotification::TYPE_SPA_REMINDER_2H,
+        ]);
+
+        // Chạy lại lần nữa khi cả 2 mốc đã gửi -> không gửi trùng
+        $this->artisan('spa:send-reminders')
+            ->expectsOutputToContain('Đã gửi nhắc lịch Spa cho 0 lịch hẹn')
+            ->assertSuccessful();
+
+        Mail::assertSentTimes(SpaAppointmentReminderMail::class, 2);
+        $this->assertSame(2, UserNotification::where('appointment_id', $appointment->id)->count());
+    }
+
+    public function test_last_minute_confirmed_appointment_within_2h_sends_only_2h_reminder_without_spam(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 22, 14, 0, 0, 'Asia/Ho_Chi_Minh'));
+        Mail::fake();
+
+        $customer = User::factory()->create([
+            'email' => 'lastminute@example.com',
+            'role' => User::ROLE_CUSTOMER,
+            'is_active' => true,
+        ]);
+        $pet = $this->createPet($customer, 'Sữa');
+        $service = $this->createSpaService('Tắm Nhanh');
+
+        // Đặt sát giờ: còn đúng 1 giờ (14:00 -> 15:00), chưa từng gửi mốc 24h
+        $appointment = $this->createAppointment($customer, $pet, $service, [
+            'booking_code' => 'SPA-LASTMIN-01',
+            'appointment_date' => '2026-12-22',
+            'time_slot' => '15:00',
+            'status' => 'confirmed',
+        ]);
+
+        $this->artisan('spa:send-reminders')
+            ->expectsOutputToContain('Mốc 24h: 0, Mốc 2h: 1')
+            ->assertSuccessful();
+
+        $appointment->refresh();
+        $this->assertNull($appointment->reminder_sent_at);
+        $this->assertNotNull($appointment->reminder_2h_sent_at);
+
+        Mail::assertSentTimes(SpaAppointmentReminderMail::class, 1);
+        Mail::assertSent(SpaAppointmentReminderMail::class, fn (SpaAppointmentReminderMail $mail): bool => $mail->appointment->is($appointment) && $mail->milestone === '2h');
+
+        $this->assertSame(1, UserNotification::where('appointment_id', $appointment->id)->count());
+        $this->assertDatabaseHas('user_notifications', [
+            'appointment_id' => $appointment->id,
+            'type' => UserNotification::TYPE_SPA_REMINDER_2H,
+        ]);
+
+        // Chạy lại khi còn 30 phút -> vẫn không gửi trùng hay bù mốc 24h
+        Carbon::setTestNow(Carbon::create(2026, 12, 22, 14, 30, 0, 'Asia/Ho_Chi_Minh'));
+        $this->artisan('spa:send-reminders')
+            ->expectsOutputToContain('Đã gửi nhắc lịch Spa cho 0 lịch hẹn')
+            ->assertSuccessful();
+
+        Mail::assertSentTimes(SpaAppointmentReminderMail::class, 1);
+        $this->assertSame(1, UserNotification::where('appointment_id', $appointment->id)->count());
+    }
+
+    public function test_admin_and_customer_views_distinguish_24h_and_2h_reminder_badges_and_notifications(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 22, 10, 0, 0, 'Asia/Ho_Chi_Minh'));
+
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN, 'is_active' => true]);
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER, 'is_active' => true]);
+        $pet = $this->createPet($customer, 'Na');
+        $service = $this->createSpaService('Cắt Tỉa Lông');
+
+        $appointment = $this->createAppointment($customer, $pet, $service, [
+            'booking_code' => 'SPA-BADGE-BOTH',
+            'appointment_date' => '2026-12-22',
+            'time_slot' => '11:30',
+            'status' => 'confirmed',
+            'reminder_sent_at' => Carbon::create(2026, 12, 21, 15, 0, 0, 'Asia/Ho_Chi_Minh'),
+            'reminder_2h_sent_at' => Carbon::create(2026, 12, 22, 10, 0, 0, 'Asia/Ho_Chi_Minh'),
+        ]);
+
+        UserNotification::create([
+            'user_id' => $customer->id,
+            'appointment_id' => $appointment->id,
+            'type' => UserNotification::TYPE_SPA_REMINDER,
+            'title' => 'Nhắc lịch Spa sắp tới (SPA-BADGE-BOTH)',
+            'message' => 'Nhắc trước 24h.',
+        ]);
+
+        UserNotification::create([
+            'user_id' => $customer->id,
+            'appointment_id' => $appointment->id,
+            'type' => UserNotification::TYPE_SPA_REMINDER_2H,
+            'title' => 'Còn chưa đầy 2 giờ đến lịch Spa (SPA-BADGE-BOTH)',
+            'message' => 'Nhắc sát giờ 2h.',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.appointments.index', ['date' => '2026-12-22']))
+            ->assertOk()
+            ->assertSee('Đã nhắc 24h')
+            ->assertSee('Đã nhắc 2h');
+
+        $this->actingAs($customer)
+            ->get(route('my-appointments.index'))
+            ->assertOk()
+            ->assertSee('Nhắc trước 24h')
+            ->assertSee('Nhắc trước 2h')
+            ->assertSee('Đã nhắc 24h')
+            ->assertSee('Đã nhắc 2h');
+    }
+
     private function createPet(User $owner, string $name = 'Bông'): Pet
     {
         return Pet::create([
