@@ -129,6 +129,7 @@ Route::middleware(['auth', 'is_active'])->group(function () {
     Route::get('/my-appointments', [SpaBookingController::class, 'appointments'])->name('my-appointments.index');
     Route::patch('/my-appointments/{bookingCode}/cancel', [SpaBookingController::class, 'cancel'])->name('my-appointments.cancel');
     Route::get('/my-points', [LoyaltyPointController::class, 'index'])->name('my-points.index');
+    Route::post('/my-points/redeem', [LoyaltyPointController::class, 'redeem'])->name('my-points.redeem');
     Route::patch('/my-notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('my-notifications.read-all');
     Route::patch('/my-notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('my-notifications.read');
     Route::get('/my-orders', [OrderController::class, 'index'])->name('my-orders.index');

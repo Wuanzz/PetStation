@@ -23,6 +23,7 @@ class ActivityLogController extends Controller
             'product' => 'Sản phẩm',
             'category' => 'Danh mục',
             'spa_service' => 'Gói Spa & bảng giá',
+            'loyalty' => 'Điểm thành viên',
         ];
 
         $filters = $request->validate([

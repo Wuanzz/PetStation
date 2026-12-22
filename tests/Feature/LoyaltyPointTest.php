@@ -4,14 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\ActivityLog;
 use App\Models\Appointment;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Pet;
 use App\Models\PointTransaction;
+use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\SpaService;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Services\LoyaltyPointService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class LoyaltyPointTest extends TestCase
@@ -355,6 +360,210 @@ class LoyaltyPointTest extends TestCase
             ->assertSee('Bạc')
             ->assertSee('620 điểm')
             ->assertSee('Vàng');
+    }
+
+    public function test_customer_with_enough_points_can_redeem_voucher_successfully(): void
+    {
+        $customer = User::factory()->create([
+            'role' => User::ROLE_CUSTOMER,
+            'is_active' => true,
+            'loyalty_points' => 75,
+        ]);
+
+        $this->actingAs($customer)
+            ->from(route('my-points.index'))
+            ->post(route('my-points.redeem'), ['reward_key' => 'voucher_50k'])
+            ->assertRedirect(route('my-points.index'))
+            ->assertSessionHas('success');
+
+        $customer->refresh();
+        $this->assertSame(25, $customer->loyalty_points);
+
+        $voucher = Voucher::query()->where('user_id', $customer->id)->first();
+        $this->assertNotNull($voucher);
+        $this->assertMatchesRegularExpression('/^LP-[A-Z0-9]{6}$/', $voucher->code);
+        $this->assertSame('fixed', $voucher->discount_type);
+        $this->assertSame(50000, (int) $voucher->discount_value);
+        $this->assertSame(200000, (int) $voucher->min_order_amount);
+        $this->assertSame(1, $voucher->usage_limit);
+        $this->assertSame(0, $voucher->used_count);
+        $this->assertNotNull($voucher->starts_at);
+        $this->assertTrue($voucher->expires_at->isFuture());
+        $this->assertTrue($voucher->expires_at->greaterThanOrEqualTo(now()->addDays(29)));
+
+        $tx = PointTransaction::query()
+            ->where('user_id', $customer->id)
+            ->where('type', PointTransaction::TYPE_REDEEM)
+            ->first();
+
+        $this->assertNotNull($tx);
+        $this->assertSame(-50, $tx->points);
+        $this->assertSame(25, $tx->balance_after);
+        $this->assertSame(PointTransaction::REF_VOUCHER, $tx->reference_type);
+        $this->assertSame($voucher->id, $tx->reference_id);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'loyalty.points_redeemed',
+            'subject_type' => Voucher::class,
+            'subject_id' => $voucher->id,
+            'user_id' => $customer->id,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('my-points.index'))
+            ->assertOk()
+            ->assertSee($voucher->code)
+            ->assertSee('Chưa dùng')
+            ->assertSee('50.000₫');
+    }
+
+    public function test_customer_without_enough_points_is_rejected_and_no_voucher_created(): void
+    {
+        $customer = User::factory()->create([
+            'role' => User::ROLE_CUSTOMER,
+            'is_active' => true,
+            'loyalty_points' => 15,
+        ]);
+
+        $this->actingAs($customer)
+            ->from(route('my-points.index'))
+            ->post(route('my-points.redeem'), ['reward_key' => 'voucher_20k'])
+            ->assertRedirect(route('my-points.index'))
+            ->assertSessionHasErrors('reward_key');
+
+        $this->assertSame(15, $customer->fresh()->loyalty_points);
+        $this->assertSame(0, Voucher::count());
+        $this->assertSame(0, PointTransaction::count());
+    }
+
+    public function test_invalid_reward_package_is_rejected(): void
+    {
+        $customer = User::factory()->create([
+            'role' => User::ROLE_CUSTOMER,
+            'is_active' => true,
+            'loyalty_points' => 200,
+        ]);
+
+        $this->actingAs($customer)
+            ->from(route('my-points.index'))
+            ->post(route('my-points.redeem'), ['reward_key' => 'non_existent_package'])
+            ->assertRedirect(route('my-points.index'))
+            ->assertSessionHasErrors('reward_key');
+
+        $this->assertSame(200, $customer->fresh()->loyalty_points);
+        $this->assertSame(0, Voucher::count());
+
+        $this->expectException(ValidationException::class);
+        app(LoyaltyPointService::class)->redeemForVoucher($customer, 'invalid_key');
+    }
+
+    public function test_redeemed_voucher_works_only_for_owner_and_is_rejected_for_other_users(): void
+    {
+        $owner = User::factory()->create([
+            'role' => User::ROLE_CUSTOMER,
+            'is_active' => true,
+            'loyalty_points' => 100,
+        ]);
+        $otherUser = User::factory()->create([
+            'role' => User::ROLE_CUSTOMER,
+            'is_active' => true,
+            'loyalty_points' => 100,
+        ]);
+
+        $variant = $this->createProductVariant(price: 250000, stock: 10);
+        $voucher = app(LoyaltyPointService::class)->redeemForVoucher($owner, 'voucher_50k');
+
+        // Khách vãng lai không thể áp mã đổi điểm của chủ sở hữu ở giỏ hàng
+        $this->withSession(['cart' => [$variant->id => ['quantity' => 1]]])
+            ->from(route('cart.index'))
+            ->post(route('cart.voucher.apply'), ['code' => $voucher->code])
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasErrors('code');
+
+        // User khác không thể áp mã ở giỏ hàng
+        $this->actingAs($otherUser)
+            ->withSession(['cart' => [$variant->id => ['quantity' => 1]]])
+            ->from(route('cart.index'))
+            ->post(route('cart.voucher.apply'), ['code' => $voucher->code])
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasErrors('code');
+
+        // User khác cũng bị chặn ở bước Checkout ngay cả khi giả lập session applied_voucher
+        $this->actingAs($otherUser)
+            ->withSession([
+                'cart' => [$variant->id => ['quantity' => 1]],
+                'applied_voucher' => ['id' => $voucher->id, 'code' => $voucher->code],
+            ])
+            ->from(route('checkout.index'))
+            ->post(route('checkout.store'), [
+                'receiver_name' => 'Người khác',
+                'receiver_phone' => '0909888777',
+                'shipping_address' => 'Hà Nội',
+                'payment_method' => 'cod',
+            ])
+            ->assertRedirect(route('checkout.index'))
+            ->assertSessionHasErrors('voucher');
+
+        $this->assertSame(0, $voucher->fresh()->used_count);
+        $this->assertSame(0, Order::count());
+
+        // Chính chủ áp mã và thanh toán thành công
+        $this->actingAs($owner)
+            ->withSession(['cart' => [$variant->id => ['quantity' => 1]]])
+            ->from(route('cart.index'))
+            ->post(route('cart.voucher.apply'), ['code' => $voucher->code])
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHas('applied_voucher');
+
+        $this->actingAs($owner)
+            ->post(route('checkout.store'), [
+                'receiver_name' => $owner->name,
+                'receiver_phone' => '0901234567',
+                'shipping_address' => 'TP.HCM',
+                'payment_method' => 'vietqr',
+            ])
+            ->assertRedirect();
+
+        $order = Order::latest('id')->firstOrFail();
+        $this->assertSame($owner->id, $order->user_id);
+        $this->assertSame($voucher->id, $order->voucher_id);
+        $this->assertSame(250000, (int) $order->subtotal);
+        $this->assertSame(50000, (int) $order->discount_amount);
+        $this->assertSame(200000, (int) $order->total_amount);
+        $this->assertSame(1, $voucher->fresh()->used_count);
+
+        $this->actingAs($owner)
+            ->get(route('my-points.index'))
+            ->assertOk()
+            ->assertSee($voucher->code)
+            ->assertSee('Đã dùng');
+    }
+
+    private function createProductVariant(int $price = 200000, int $stock = 10): ProductVariant
+    {
+        $category = Category::create([
+            'name' => 'Phụ kiện Test '.uniqid(),
+            'slug' => 'phu-kien-test-'.uniqid(),
+            'is_active' => true,
+        ]);
+
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'Sản phẩm Test '.uniqid(),
+            'slug' => 'san-pham-test-'.uniqid(),
+            'target_species' => 'dog',
+            'target_age' => 'all',
+            'is_active' => true,
+        ]);
+
+        return ProductVariant::create([
+            'product_id' => $product->id,
+            'variant_name' => 'Gói tiêu chuẩn',
+            'sku' => 'SKU-'.uniqid(),
+            'price' => $price,
+            'stock_quantity' => $stock,
+            'is_active' => true,
+        ]);
     }
 
     private function createOrder(User $customer, array $overrides = []): Order

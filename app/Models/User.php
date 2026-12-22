@@ -182,6 +182,12 @@ class User extends Authenticatable
         return $this->hasMany(PointTransaction::class);
     }
 
+    // Danh sách voucher riêng của người dùng (đổi từ điểm thành viên)
+    public function vouchers()
+    {
+        return $this->hasMany(Voucher::class);
+    }
+
     public function loyaltyTierKey(): string
     {
         $points = (int) ($this->loyalty_points ?? 0);

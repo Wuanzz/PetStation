@@ -11,14 +11,15 @@
         'gold' => '🥇',
     ];
     $currentIcon = $tierIcons[$tierProgress['tier_key']] ?? '⭐';
+    $currentPoints = (int) $user->loyalty_points;
 @endphp
 
 <section class="border-b border-stone-200 bg-gradient-to-br from-orange-50 via-white to-amber-50">
     <div class="mx-auto flex max-w-6xl flex-col justify-between gap-5 px-4 py-10 sm:flex-row sm:items-end sm:px-6 lg:px-8">
         <div>
             <p class="text-sm font-black uppercase tracking-[.18em] text-orange-600">TÀI KHOẢN THÀNH VIÊN</p>
-            <h1 class="mt-2 text-3xl font-black text-slate-900 sm:text-4xl">Điểm thành viên &amp; Lịch sử tích điểm</h1>
-            <p class="mt-2 text-sm text-slate-600 sm:text-base">Tích lũy <strong>1 điểm</strong> cho mỗi <strong>10.000₫</strong> khi đơn hàng hoặc lịch hẹn Spa hoàn tất.</p>
+            <h1 class="mt-2 text-3xl font-black text-slate-900 sm:text-4xl">Điểm thành viên &amp; Đổi Voucher</h1>
+            <p class="mt-2 text-sm text-slate-600 sm:text-base">Tích lũy <strong>1 điểm</strong> cho mỗi <strong>10.000₫</strong> khi đơn hàng hoặc lịch hẹn Spa hoàn tất, và đổi điểm lấy mã giảm giá mua sắm.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('shop.index') }}" class="rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-orange-600">Mua sắm ngay</a>
@@ -79,6 +80,160 @@
             </ul>
         </section>
     </div>
+
+    <section class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <p class="text-xs font-black uppercase tracking-wider text-orange-600">ĐỔI ĐIỂM LẤY VOUCHER</p>
+                <h2 class="mt-1 text-xl font-black text-slate-900">Chọn gói ưu đãi để đổi ngay</h2>
+                <p class="mt-1 text-xs text-stone-500">Voucher đổi điểm được gắn riêng cho tài khoản của bạn, có hiệu lực 30 ngày và dùng được 1 lần.</p>
+            </div>
+            <span class="rounded-full bg-amber-50 px-3.5 py-1.5 text-xs font-black text-amber-800 ring-1 ring-amber-200">
+                Khả dụng: {{ number_format($currentPoints) }} điểm
+            </span>
+        </div>
+
+        <div class="mt-5 grid gap-4 md:grid-cols-3">
+            @foreach($rewardPackages as $package)
+                @php
+                    $cost = (int) $package['points_cost'];
+                    $enoughPoints = $currentPoints >= $cost;
+                    $missingPoints = max(0, $cost - $currentPoints);
+                @endphp
+                <article class="flex flex-col justify-between rounded-2xl border p-5 transition {{ $enoughPoints ? 'border-orange-200 bg-gradient-to-br from-orange-50/60 via-white to-amber-50/50 hover:shadow-md' : 'border-stone-200 bg-stone-50/70' }}">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-black {{ $enoughPoints ? 'bg-orange-100 text-orange-800' : 'bg-stone-200 text-stone-600' }}">
+                                {{ number_format($cost) }} điểm
+                            </span>
+                            <span class="text-xs font-semibold text-stone-500">HSD {{ $package['valid_days'] }} ngày</span>
+                        </div>
+
+                        <h3 class="mt-4 text-2xl font-black text-slate-900">
+                            Giảm {{ number_format($package['discount_value'], 0, ',', '.') }}₫
+                        </h3>
+                        <p class="mt-1.5 text-xs leading-relaxed text-stone-600">
+                            Áp dụng cho đơn hàng từ <strong>{{ number_format($package['min_order_amount'], 0, ',', '.') }}₫</strong> trở lên.
+                        </p>
+                    </div>
+
+                    <div class="mt-5">
+                        <form method="POST" action="{{ route('my-points.redeem') }}">
+                            @csrf
+                            <input type="hidden" name="reward_key" value="{{ $package['key'] }}">
+                            <button
+                                type="submit"
+                                @disabled(! $enoughPoints)
+                                class="w-full rounded-xl px-4 py-2.5 text-sm font-black transition {{ $enoughPoints ? 'bg-orange-500 text-white shadow-sm hover:bg-orange-600' : 'cursor-not-allowed bg-stone-200 text-stone-500' }}"
+                            >
+                                {{ $enoughPoints ? 'Đổi ngay' : 'Chưa đủ điểm' }}
+                            </button>
+                        </form>
+                        @if(! $enoughPoints)
+                            <p class="mt-2 text-center text-[11px] font-semibold text-stone-500">
+                                Cần thêm {{ number_format($missingPoints) }} điểm nữa
+                            </p>
+                        @endif
+                    </div>
+                </article>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
+        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/70 px-6 py-4">
+            <div>
+                <h2 class="text-lg font-black text-slate-900">Voucher đã đổi của tôi</h2>
+                <p class="text-xs text-stone-500">Sao chép mã ưu đãi bên dưới và dán vào ô mã giảm giá ở Giỏ hàng khi thanh toán.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-stone-600 ring-1 ring-stone-200">{{ $redeemedVouchers->total() }} voucher</span>
+                <a href="{{ route('cart.index') }}" class="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-orange-600">Đến giỏ hàng →</a>
+            </div>
+        </header>
+
+        @if($redeemedVouchers->isEmpty())
+            <div class="p-6">
+                <x-empty-state icon="🎟️" title="Chưa có voucher đã đổi" description="Tích lũy từ 20 điểm trở lên để đổi ngay mã giảm giá mua sắm cho bé cưng." compact />
+            </div>
+        @else
+            <div class="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach($redeemedVouchers as $voucher)
+                    @php
+                        $statusKey = $voucher->statusKey();
+                        $isAvailable = $statusKey === 'available';
+                    @endphp
+                    <article
+                        x-data="{
+                            copied: false,
+                            copyCode(code) {
+                                if (navigator.clipboard && navigator.clipboard.writeText) {
+                                    navigator.clipboard.writeText(code).then(() => {
+                                        this.copied = true;
+                                        setTimeout(() => this.copied = false, 2000);
+                                    });
+                                } else {
+                                    const el = document.createElement('textarea');
+                                    el.value = code;
+                                    document.body.appendChild(el);
+                                    el.select();
+                                    document.execCommand('copy');
+                                    document.body.removeChild(el);
+                                    this.copied = true;
+                                    setTimeout(() => this.copied = false, 2000);
+                                }
+                            }
+                        }"
+                        class="flex flex-col justify-between rounded-2xl border p-4 transition {{ $isAvailable ? 'border-teal-200 bg-teal-50/30' : 'border-stone-200 bg-stone-50/60 opacity-80' }}"
+                    >
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-black {{ $voucher->statusBadgeClass() }}">
+                                    {{ $voucher->statusLabel() }}
+                                </span>
+                                <span class="text-[11px] font-semibold text-stone-500">
+                                    HSD: {{ $voucher->expires_at?->format('d/m/Y') }}
+                                </span>
+                            </div>
+
+                            <div class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-dashed {{ $isAvailable ? 'border-teal-300 bg-white' : 'border-stone-300 bg-white/80' }} px-3 py-2.5">
+                                <code class="text-sm font-black tracking-wider {{ $isAvailable ? 'text-teal-700' : 'text-stone-500' }}">{{ $voucher->code }}</code>
+                                <button
+                                    type="button"
+                                    x-on:click="copyCode(@js($voucher->code))"
+                                    class="rounded-lg px-2.5 py-1 text-xs font-bold transition {{ $isAvailable ? 'bg-teal-600 text-white hover:bg-teal-700' : 'bg-stone-200 text-stone-700 hover:bg-stone-300' }}"
+                                >
+                                    <span x-show="!copied">Sao chép</span>
+                                    <span x-cloak x-show="copied">Đã chép!</span>
+                                </button>
+                            </div>
+
+                            <p class="mt-3 text-base font-black text-slate-900">
+                                Giảm {{ number_format((float) $voucher->discount_value, 0, ',', '.') }}₫
+                            </p>
+                            <p class="mt-0.5 text-xs text-stone-600">
+                                Đơn tối thiểu {{ number_format((float) $voucher->min_order_amount, 0, ',', '.') }}₫
+                            </p>
+                        </div>
+
+                        @if($isAvailable)
+                            <div class="mt-4 border-t border-teal-100 pt-3">
+                                <a href="{{ route('cart.index') }}" class="inline-flex items-center gap-1 text-xs font-black text-teal-700 hover:text-teal-800">
+                                    Dùng tại giỏ hàng <span aria-hidden="true">→</span>
+                                </a>
+                            </div>
+                        @endif
+                    </article>
+                @endforeach
+            </div>
+
+            @if($redeemedVouchers->hasPages())
+                <div class="border-t border-stone-100 px-6 py-4">
+                    {{ $redeemedVouchers->links() }}
+                </div>
+            @endif
+        @endif
+    </section>
 
     <section class="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
         <header class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/70 px-6 py-4">

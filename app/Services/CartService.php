@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ProductVariant;
 use App\Models\Voucher;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 class CartService
 {
@@ -102,8 +103,14 @@ class CartService
         return $voucherId ? Voucher::find($voucherId) : null;
     }
 
-    public function voucherError(Voucher $voucher, int $subtotal): ?string
+    public function voucherError(Voucher $voucher, int $subtotal, ?int $userId = null): ?string
     {
+        $resolvedUserId = $userId ?? Auth::id();
+
+        if (! $voucher->isAvailableTo($resolvedUserId !== null ? (int) $resolvedUserId : null)) {
+            return 'Mã giảm giá này chỉ áp dụng cho chủ sở hữu đã đổi điểm.';
+        }
+
         if ($voucher->starts_at && $voucher->starts_at->isFuture()) {
             return 'Mã giảm giá chưa đến thời gian áp dụng.';
         }

@@ -19,6 +19,8 @@ class PointTransaction extends Model
 
     public const REF_APPOINTMENT = 'Appointment';
 
+    public const REF_VOUCHER = 'Voucher';
+
     protected $fillable = [
         'user_id',
         'type',
@@ -70,6 +72,7 @@ class PointTransaction extends Model
         return match ($this->reference_type) {
             self::REF_ORDER => 'Đơn hàng',
             self::REF_APPOINTMENT => 'Lịch hẹn Spa',
+            self::REF_VOUCHER => 'Voucher đổi điểm',
             default => 'Hệ thống',
         };
     }

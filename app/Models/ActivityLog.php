@@ -89,6 +89,7 @@ class ActivityLog extends Model
             'spa_service.archived' => 'Ngừng hoạt động gói Spa',
             'spa_service.deleted' => 'Xóa gói Spa',
             'loyalty.points_earned' => 'Cộng điểm thành viên',
+            'loyalty.points_redeemed' => 'Đổi điểm lấy Voucher',
             default => $this->action,
         };
     }
@@ -121,6 +122,7 @@ class ActivityLog extends Model
             Product::class => 'Sản phẩm',
             Category::class => 'Danh mục',
             SpaService::class => 'Gói Spa',
+            Voucher::class => 'Mã giảm giá',
             default => class_basename($this->subject_type),
         };
 

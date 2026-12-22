@@ -21,6 +21,7 @@ class VoucherController extends Controller
             'type' => ['nullable', 'in:percent,fixed'],
         ]);
         $vouchers = Voucher::query()
+            ->with('user')
             ->withCount('orders')
             ->when($filters['q'] ?? null, fn ($query, $keyword) => $query->whereLike('code', "%{$keyword}%"))
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('discount_type', $type))
