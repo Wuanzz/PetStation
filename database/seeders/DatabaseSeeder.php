@@ -139,7 +139,10 @@ class DatabaseSeeder extends Seeder
 
         // 6. Dữ liệu lịch sử trình diễn cho Dashboard (chỉ gán nhân viên Spa cho lịch hẹn Spa)
         $this->seedDashboardHistory($customer, [$staff1], [$p1, $p2, $p3], [$spa1, $spa2]);
-        $this->call(CatalogExpansionSeeder::class);
+        $this->call([
+            CatalogExpansionSeeder::class,
+            DemoFeaturesSeeder::class,
+        ]);
     }
 
     private function seedDashboardHistory(User $customer, array $staff, array $products, array $spaServices): void
