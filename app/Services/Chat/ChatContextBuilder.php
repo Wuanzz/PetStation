@@ -147,7 +147,7 @@ class ChatContextBuilder
         return Pet::query()
             ->select(['name', 'species', 'breed', 'age_months', 'weight_kg'])
             ->where('user_id', $userId)
-            ->where('is_active_pet', true)
+            ->orderByDesc('is_active_pet')
             ->limit(5)
             ->get()
             ->map(fn (Pet $pet): array => [
