@@ -159,6 +159,32 @@ class GeminiChatTest extends TestCase
             ->assertOk()->assertJsonPath('message', 'Gợi ý an toàn.');
     }
 
+    public function test_context_includes_all_owned_pets_with_active_pet_first(): void
+    {
+        $owner = User::factory()->create();
+        Pet::create([
+            'user_id' => $owner->id, 'name' => 'Bong', 'species' => 'cat', 'breed' => 'Mèo Tam Thể',
+            'age_months' => 11, 'weight_kg' => 8, 'virtual_pet_type' => 'meo_tam_the', 'is_active_pet' => false,
+        ]);
+        Pet::create([
+            'user_id' => $owner->id, 'name' => 'Mochi', 'species' => 'dog', 'breed' => 'Corgi',
+            'age_months' => 14, 'weight_kg' => 11.5, 'virtual_pet_type' => 'corgi', 'is_active_pet' => true,
+        ]);
+
+        Http::fake(function (Request $request) {
+            $body = json_encode($request->data(), JSON_UNESCAPED_UNICODE);
+            $this->assertStringContainsString('Bong', $body);
+            $this->assertStringContainsString('Mochi', $body);
+            $this->assertLessThan(strpos($body, 'Bong'), strpos($body, 'Mochi'));
+
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => 'Bé nặng 8 kg.']]], 'finishReason' => 'STOP']]]);
+        });
+
+        $this->actingAs($owner);
+        $this->chat('Bé mèo của mình nặng bao nhiêu kg?')
+            ->assertOk()->assertJsonPath('message', 'Bé nặng 8 kg.');
+    }
+
     public function test_order_lookup_cannot_read_another_users_order(): void
     {
         $owner = User::factory()->create();
