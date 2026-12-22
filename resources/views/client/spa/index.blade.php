@@ -1,7 +1,14 @@
 @extends('layouts.client')
-@section('title', 'Đặt lịch Spa thú cưng - PetStation')
+@section('title', 'Đặt lịch Spa & Cắt tỉa thú cưng | PetStation')
 @section('meta_description', 'Đặt lịch Spa PetStation theo cân nặng, kiểm tra khung giờ trống theo thời gian thực và nhận gợi ý chăm sóc phù hợp cho bé.')
 @section('canonical_url', route('spa.index'))
+@section('og_type', 'website')
+@php
+    $spaOgImage = \App\Support\PublicMedia::url($heroService?->image);
+@endphp
+@if($spaOgImage)
+    @section('og_image', $spaOgImage)
+@endif
 @section('content')
 <section class="relative z-30 isolate overflow-hidden bg-gradient-to-br from-teal-950 via-slate-900 to-slate-950 text-white">
     <div class="absolute inset-0 bg-[radial-gradient(circle_at_12%_14%,rgba(20,184,166,.28),transparent_32%),radial-gradient(circle_at_88%_88%,rgba(249,115,22,.18),transparent_30%)]"></div>

@@ -1,8 +1,18 @@
 @extends('layouts.client')
 
+@php
+    $productDescriptionText = preg_replace('/\s+/u', ' ', trim(strip_tags($product->description ?: 'Mua ' . $product->name . ' chính hãng tại PetStation.')));
+    $productMetaDescription = \Illuminate\Support\Str::limit($productDescriptionText, 155);
+    $productOgImage = \App\Support\PublicMedia::url($product->thumbnail);
+@endphp
+
 @section('title', $product->name . ' | PetStation')
-@section('meta_description', \Illuminate\Support\Str::limit(strip_tags($product->description ?: 'Mua ' . $product->name . ' chính hãng tại PetStation.'), 155))
+@section('meta_description', $productMetaDescription)
 @section('canonical_url', route('shop.show', $product->slug))
+@section('og_type', 'product')
+@if($productOgImage)
+    @section('og_image', $productOgImage)
+@endif
 
 @push('head')
 @php
@@ -11,7 +21,8 @@
         '@context' => 'https://schema.org',
         '@type' => 'Product',
         'name' => $product->name,
-        'description' => strip_tags($product->description ?: 'Mua '.$product->name.' chính hãng tại PetStation.'),
+        'description' => $productDescriptionText,
+        'image' => $productOgImage,
         'sku' => $schemaVariant?->sku,
         'url' => route('shop.show', $product->slug),
         'brand' => ['@type' => 'Brand', 'name' => 'PetStation'],

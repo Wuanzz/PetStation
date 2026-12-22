@@ -1,6 +1,7 @@
 @extends('layouts.client')
 
 @section('title', 'Kết quả thanh toán VNPay | PetStation')
+@section('robots', 'noindex, nofollow')
 
 @section('content')
 <div class="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">

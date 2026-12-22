@@ -1,6 +1,7 @@
 @extends('layouts.client')
 
 @section('title', 'Đơn hàng ' . $order->order_code . ' | PetStation')
+@section('robots', 'noindex, nofollow')
 
 @section('content')
 @php

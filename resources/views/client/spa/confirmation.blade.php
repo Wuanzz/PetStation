@@ -1,5 +1,6 @@
 @extends('layouts.client')
 @section('title', 'Xác nhận lịch '.$appointment->booking_code.' - PetStation')
+@section('robots', 'noindex, nofollow')
 @section('content')
 @php
     $usesVietQr = $appointment->payment_method === 'vietqr';

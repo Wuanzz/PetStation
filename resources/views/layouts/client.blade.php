@@ -1,12 +1,38 @@
 <!DOCTYPE html>
 <html lang="vi">
+@php
+    $seoTitle = trim($__env->yieldContent('title')) ?: e('PetStation - Phụ kiện & Spa Thú Cưng');
+    $seoDescription = trim($__env->yieldContent('meta_description')) ?: e('PetStation - Trạm mua sắm phụ kiện chính hãng và đặt lịch Spa chăm sóc thú cưng trực tuyến.');
+    $seoCanonical = trim($__env->yieldContent('canonical')) ?: (trim($__env->yieldContent('canonical_url')) ?: e(url()->current()));
+    $seoRobots = trim($__env->yieldContent('robots')) ?: (trim($__env->yieldContent('meta_robots')) ?: 'index, follow');
+    $seoOgType = trim($__env->yieldContent('og_type')) ?: 'website';
+    $seoOgImage = trim($__env->yieldContent('og_image')) ?: e(asset('images/pets/corgi/happy.gif'));
+    $seoOgTitle = trim($__env->yieldContent('og_title')) ?: $seoTitle;
+    $seoOgDescription = trim($__env->yieldContent('og_description')) ?: $seoDescription;
+    $seoOgUrl = trim($__env->yieldContent('og_url')) ?: $seoCanonical;
+    $seoTwitterCard = trim($__env->yieldContent('twitter_card')) ?: 'summary_large_image';
+    $seoTwitterTitle = trim($__env->yieldContent('twitter_title')) ?: $seoOgTitle;
+    $seoTwitterDescription = trim($__env->yieldContent('twitter_description')) ?: $seoOgDescription;
+    $seoTwitterImage = trim($__env->yieldContent('twitter_image')) ?: $seoOgImage;
+@endphp
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="@yield('meta_description', 'PetStation - Trạm mua sắm phụ kiện và đặt lịch Spa chăm sóc thú cưng trực tuyến')">
-    <meta name="robots" content="@yield('meta_robots', 'index, follow')">
-    <link rel="canonical" href="@yield('canonical_url', url()->current())">
-    <title>@yield('title', 'PetStation - Phụ kiện & Spa Thú Cưng')</title>
+    <title>{!! $seoTitle !!}</title>
+    <meta name="description" content="{!! $seoDescription !!}">
+    <meta name="robots" content="{!! $seoRobots !!}">
+    <link rel="canonical" href="{!! $seoCanonical !!}">
+    <meta property="og:locale" content="vi_VN">
+    <meta property="og:site_name" content="PetStation">
+    <meta property="og:type" content="{!! $seoOgType !!}">
+    <meta property="og:title" content="{!! $seoOgTitle !!}">
+    <meta property="og:description" content="{!! $seoOgDescription !!}">
+    <meta property="og:url" content="{!! $seoOgUrl !!}">
+    <meta property="og:image" content="{!! $seoOgImage !!}">
+    <meta name="twitter:card" content="{!! $seoTwitterCard !!}">
+    <meta name="twitter:title" content="{!! $seoTwitterTitle !!}">
+    <meta name="twitter:description" content="{!! $seoTwitterDescription !!}">
+    <meta name="twitter:image" content="{!! $seoTwitterImage !!}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>[x-cloak]{display:none!important}</style>
     @stack('head')

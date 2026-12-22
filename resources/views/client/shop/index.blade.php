@@ -1,8 +1,15 @@
 @extends('layouts.client')
 
-@section('title', 'Cửa hàng phụ kiện thú cưng | PetStation')
-@section('meta_description', 'Khám phá thức ăn, sản phẩm chăm sóc và phụ kiện phù hợp cho chó mèo tại PetStation.')
+@section('title', 'Cửa hàng phụ kiện & dinh dưỡng thú cưng | PetStation')
+@section('meta_description', 'Khám phá thức ăn dinh dưỡng, sữa tắm, đồ chơi và phụ kiện chính hãng cho chó mèo tại PetStation. Lọc thông minh theo loài, độ tuổi và nhu cầu của bé.')
 @section('canonical_url', route('shop.index'))
+@section('og_type', 'website')
+@php
+    $shopOgImage = \App\Support\PublicMedia::url($bannerProduct?->thumbnail);
+@endphp
+@if($shopOgImage)
+    @section('og_image', $shopOgImage)
+@endif
 
 @section('content')
 @php

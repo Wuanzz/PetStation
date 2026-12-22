@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\HomeController;
 use App\Http\Controllers\Client\ShopController;
+use App\Http\Controllers\Client\SitemapController;
 use App\Http\Controllers\Client\CartController;
 use App\Http\Controllers\Client\ChatController;
 use App\Http\Controllers\Client\CheckoutController;
@@ -30,6 +31,7 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{slug}', [ShopController::class, 'show'])->name('shop.show');
 Route::get('/spa', [SpaBookingController::class, 'index'])->name('spa.index');
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::middleware('throttle:chat')->group(function () {
     Route::post('/chat/messages', [ChatController::class, 'store'])->name('chat.messages.store');
     Route::delete('/chat/history', [ChatController::class, 'destroy'])->name('chat.history.destroy');

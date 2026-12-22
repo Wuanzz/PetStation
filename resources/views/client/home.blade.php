@@ -1,8 +1,16 @@
 @extends('layouts.client')
 
 @section('title', 'PetStation - Hệ sinh thái chăm sóc thú cưng toàn diện')
-@section('meta_description', 'Mua sản phẩm chính hãng cho chó mèo và đặt lịch Spa, tạo kiểu trực tuyến tại PetStation.')
+@section('meta_description', 'PetStation cung cấp thức ăn, phụ kiện chính hãng cho chó mèo và dịch vụ đặt lịch Spa, cắt tỉa tạo kiểu chuyên nghiệp trực tuyến.')
 @section('canonical_url', route('home'))
+@section('og_type', 'website')
+@php
+    $homeOgImage = \App\Support\PublicMedia::url($heroSpaService?->image)
+        ?? \App\Support\PublicMedia::url($heroProduct?->thumbnail);
+@endphp
+@if($homeOgImage)
+    @section('og_image', $homeOgImage)
+@endif
 
 @section('content')
 @php
