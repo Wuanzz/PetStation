@@ -143,6 +143,7 @@
                         <a href="{{ route('my-pets.index') }}" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-orange-50 hover:text-orange-700"><span>🐾</span> Hồ sơ thú cưng</a>
                         <a href="{{ route('my-orders.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-orange-50 hover:text-orange-700"><span>📦</span> Đơn hàng của tôi</a>
                         <a href="{{ route('my-appointments.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-teal-50 hover:text-teal-700"><span>✂️</span> Lịch hẹn Spa</a>
+                        <a href="{{ route('my-points.index') }}" class="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-amber-50 hover:text-amber-700"><span class="flex items-center gap-3"><span>⭐</span> Điểm thành viên</span><span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800">{{ number_format((int) Auth::user()->loyalty_points) }} đ</span></a>
                         @if(in_array(Auth::user()->role, ['admin', 'staff']))<a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-teal-700 hover:bg-teal-50"><span>⚙️</span> Trang quản trị</a>@endif
                         <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-stone-100 pt-1">@csrf<button type="submit" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-600 hover:bg-red-50"><span>↗</span> Đăng xuất</button></form>
                     </div>
@@ -162,7 +163,7 @@
                 <a href="{{ route('home') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Trang chủ</a><a href="{{ route('shop.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-orange-50 hover:text-orange-600">Cửa hàng</a><a href="{{ route('spa.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-teal-50 hover:text-teal-700">Dịch vụ Spa</a>
                 @auth
                     <div class="my-2 rounded-xl bg-stone-50 px-3 py-3"><p class="truncate font-black text-slate-900">{{ Auth::user()->name }}</p><p class="mt-0.5 truncate text-xs font-normal text-stone-500">{{ Auth::user()->email }}</p></div>
-                    <a href="{{ route('my-pets.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Hồ sơ thú cưng</a><a href="{{ route('my-orders.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Đơn hàng của tôi</a><a href="{{ route('my-appointments.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2.5 hover:bg-stone-50"><span>Lịch hẹn Spa</span>@if($unreadNotificationsCount > 0)<span class="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-black text-white">{{ $unreadNotificationsCount }} mới</span>@endif</a>
+                    <a href="{{ route('my-pets.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Hồ sơ thú cưng</a><a href="{{ route('my-orders.index') }}" class="rounded-xl px-3 py-2.5 hover:bg-stone-50">Đơn hàng của tôi</a><a href="{{ route('my-appointments.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2.5 hover:bg-stone-50"><span>Lịch hẹn Spa</span>@if($unreadNotificationsCount > 0)<span class="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-black text-white">{{ $unreadNotificationsCount }} mới</span>@endif</a><a href="{{ route('my-points.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2.5 hover:bg-amber-50"><span>Điểm thành viên</span><span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800">{{ number_format((int) Auth::user()->loyalty_points) }} điểm</span></a>
                     @if(in_array(Auth::user()->role, ['admin', 'staff']))<a href="{{ route('admin.dashboard') }}" class="rounded-xl px-3 py-2.5 font-bold text-teal-700 hover:bg-teal-50">Trang quản trị</a>@endif
                     <form method="POST" action="{{ route('logout') }}">@csrf<button class="w-full rounded-xl px-3 py-2.5 text-left text-red-600 hover:bg-red-50">Đăng xuất</button></form>
                 @else
@@ -206,6 +207,7 @@
                         <li><a href="{{ route('my-pets.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Hồ sơ thú cưng</a></li>
                         <li><a href="{{ route('my-orders.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Lịch sử đơn hàng</a></li>
                         <li><a href="{{ route('my-appointments.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Lịch hẹn Spa của tôi</a></li>
+                        <li><a href="{{ route('my-points.index') }}" class="text-sm text-slate-400 transition-colors hover:text-white">Điểm thành viên</a></li>
                     </ul>
                 </div>
 

@@ -27,6 +27,7 @@
                         <th class="px-5 py-3">Tài khoản</th>
                         <th class="px-5 py-3">Liên hệ</th>
                         <th class="px-5 py-3">Thú cưng</th>
+                        <th class="px-5 py-3">Điểm / Hạng</th>
                         <th class="px-5 py-3">Vai trò</th>
                         <th class="px-5 py-3">Trạng thái</th>
                         <th class="px-5 py-3 text-right">Thao tác</th>
@@ -38,6 +39,12 @@
                             <td class="px-5 py-4"><div class="font-bold text-gray-900">{{ $user->name }}</div><div class="text-xs text-gray-500">{{ $user->email }}</div></td>
                             <td class="px-5 py-4 text-gray-600">{{ $user->phone ?: 'Chưa cập nhật' }}</td>
                             <td class="px-5 py-4 font-semibold">{{ $user->pets_count }}</td>
+                            <td class="px-5 py-4">
+                                <div class="font-bold text-slate-900">{{ number_format((int) $user->loyalty_points) }} điểm</div>
+                                <span class="mt-1 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $user->loyaltyTierBadgeClass() }}">
+                                    {{ $user->loyaltyTierLabel() }}
+                                </span>
+                            </td>
                             <td class="px-5 py-4">
                                 @if($user->role === 'admin')
                                     <span class="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-bold text-purple-700">Quản trị viên</span>
@@ -75,7 +82,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6"><x-empty-state icon="👥" title="Không tìm thấy tài khoản" description="Thử từ khóa hoặc vai trò khác để tìm đúng tài khoản." :href="route('admin.users.index')" action="Đặt lại bộ lọc" compact /></td></tr>
+                        <tr><td colspan="7"><x-empty-state icon="👥" title="Không tìm thấy tài khoản" description="Thử từ khóa hoặc vai trò khác để tìm đúng tài khoản." :href="route('admin.users.index')" action="Đặt lại bộ lọc" compact /></td></tr>
                     @endforelse
                 </tbody>
             </table>

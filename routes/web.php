@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\SpaServiceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Client\PetController;
 use App\Http\Controllers\Client\HomeController;
+use App\Http\Controllers\Client\LoyaltyPointController;
 use App\Http\Controllers\Client\NotificationController;
 use App\Http\Controllers\Client\ShopController;
 use App\Http\Controllers\Client\SitemapController;
@@ -127,6 +128,7 @@ Route::middleware(['auth', 'is_active'])->group(function () {
     Route::get('/spa/appointments/{appointment:booking_code}/payment-status', [SpaBookingController::class, 'paymentStatus'])->name('spa.appointments.payment-status');
     Route::get('/my-appointments', [SpaBookingController::class, 'appointments'])->name('my-appointments.index');
     Route::patch('/my-appointments/{bookingCode}/cancel', [SpaBookingController::class, 'cancel'])->name('my-appointments.cancel');
+    Route::get('/my-points', [LoyaltyPointController::class, 'index'])->name('my-points.index');
     Route::patch('/my-notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('my-notifications.read-all');
     Route::patch('/my-notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('my-notifications.read');
     Route::get('/my-orders', [OrderController::class, 'index'])->name('my-orders.index');

@@ -29,6 +29,16 @@ class User extends Authenticatable
         self::DEPARTMENT_WAREHOUSE,
     ];
 
+    public const TIER_BRONZE = 'bronze';
+
+    public const TIER_SILVER = 'silver';
+
+    public const TIER_GOLD = 'gold';
+
+    public const TIER_SILVER_THRESHOLD = 100;
+
+    public const TIER_GOLD_THRESHOLD = 500;
+
     /**
      * The attributes that are mass assignable.
      *
@@ -166,6 +176,98 @@ class User extends Authenticatable
         return $this->hasMany(UserNotification::class);
     }
 
+    // Lịch sử biến động điểm thành viên
+    public function pointTransactions()
+    {
+        return $this->hasMany(PointTransaction::class);
+    }
+
+    public function loyaltyTierKey(): string
+    {
+        $points = (int) ($this->loyalty_points ?? 0);
+
+        return match (true) {
+            $points >= self::TIER_GOLD_THRESHOLD => self::TIER_GOLD,
+            $points >= self::TIER_SILVER_THRESHOLD => self::TIER_SILVER,
+            default => self::TIER_BRONZE,
+        };
+    }
+
+    public function loyaltyTierLabel(): string
+    {
+        return match ($this->loyaltyTierKey()) {
+            self::TIER_GOLD => 'Vàng',
+            self::TIER_SILVER => 'Bạc',
+            default => 'Đồng',
+        };
+    }
+
+    public function loyaltyTierBadgeClass(): string
+    {
+        return match ($this->loyaltyTierKey()) {
+            self::TIER_GOLD => 'bg-amber-100 text-amber-800 ring-1 ring-amber-300',
+            self::TIER_SILVER => 'bg-slate-200 text-slate-700 ring-1 ring-slate-300',
+            default => 'bg-orange-100 text-orange-800 ring-1 ring-orange-200',
+        };
+    }
+
+    /**
+     * @return array{
+     *     current_points: int,
+     *     tier_key: string,
+     *     tier_label: string,
+     *     next_tier_label: ?string,
+     *     next_tier_points: ?int,
+     *     points_to_next: int,
+     *     progress_percent: int
+     * }
+     */
+    public function loyaltyTierProgress(): array
+    {
+        $points = max(0, (int) ($this->loyalty_points ?? 0));
+        $tierKey = $this->loyaltyTierKey();
+        $tierLabel = $this->loyaltyTierLabel();
+
+        if ($tierKey === self::TIER_GOLD) {
+            return [
+                'current_points' => $points,
+                'tier_key' => $tierKey,
+                'tier_label' => $tierLabel,
+                'next_tier_label' => null,
+                'next_tier_points' => null,
+                'points_to_next' => 0,
+                'progress_percent' => 100,
+            ];
+        }
+
+        if ($tierKey === self::TIER_SILVER) {
+            $span = self::TIER_GOLD_THRESHOLD - self::TIER_SILVER_THRESHOLD;
+            $percent = (int) floor((($points - self::TIER_SILVER_THRESHOLD) / $span) * 100);
+
+            return [
+                'current_points' => $points,
+                'tier_key' => $tierKey,
+                'tier_label' => $tierLabel,
+                'next_tier_label' => 'Vàng',
+                'next_tier_points' => self::TIER_GOLD_THRESHOLD,
+                'points_to_next' => self::TIER_GOLD_THRESHOLD - $points,
+                'progress_percent' => max(0, min(100, $percent)),
+            ];
+        }
+
+        $percent = (int) floor(($points / self::TIER_SILVER_THRESHOLD) * 100);
+
+        return [
+            'current_points' => $points,
+            'tier_key' => $tierKey,
+            'tier_label' => $tierLabel,
+            'next_tier_label' => 'Bạc',
+            'next_tier_points' => self::TIER_SILVER_THRESHOLD,
+            'points_to_next' => self::TIER_SILVER_THRESHOLD - $points,
+            'progress_percent' => max(0, min(100, $percent)),
+        ];
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *
@@ -187,6 +289,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'loyalty_points' => 'integer',
         ];
     }
 }

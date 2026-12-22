@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AssignAppointmentStaffRequest;
 use App\Models\Appointment;
 use App\Models\User;
+use App\Services\LoyaltyPointService;
 use App\Services\SpaReminderService;
 use App\Support\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
@@ -137,7 +138,7 @@ class AppointmentManagementController extends Controller
         return back()->with('success', 'Đã cập nhật nhân viên phụ trách.');
     }
 
-    public function updateStatus(Request $request, Appointment $appointment): RedirectResponse
+    public function updateStatus(Request $request, Appointment $appointment, LoyaltyPointService $loyaltyPoints): RedirectResponse
     {
         Gate::authorize('manage-spa-appointments');
 
@@ -145,8 +146,9 @@ class AppointmentManagementController extends Controller
             'status.required' => 'Vui lòng chọn trạng thái mới.',
         ]);
         $audit = null;
+        $earnedPointTx = null;
 
-        DB::transaction(function () use ($appointment, $data, &$audit) {
+        DB::transaction(function () use ($appointment, $data, $loyaltyPoints, &$audit, &$earnedPointTx) {
             $locked = Appointment::lockForUpdate()->findOrFail($appointment->id);
             $allowed = [
                 'pending' => ['confirmed', 'cancelled'],
@@ -182,6 +184,10 @@ class AppointmentManagementController extends Controller
             }
             $locked->update($payload);
 
+            if ($oldStatus !== 'completed' && $locked->status === 'completed') {
+                $earnedPointTx = $loyaltyPoints->awardForAppointment($locked);
+            }
+
             $audit = [
                 'booking_code' => $locked->booking_code,
                 'old_status' => $oldStatus,
@@ -216,6 +222,21 @@ class AppointmentManagementController extends Controller
                         'status' => $audit['new_status'],
                         'payment_status' => $audit['new_payment_status'],
                     ],
+                ],
+                actor: $request->user(),
+            );
+        }
+
+        if ($earnedPointTx !== null) {
+            ActivityLogger::log(
+                action: 'loyalty.points_earned',
+                description: "Cộng {$earnedPointTx->points} điểm thành viên từ lịch hẹn Spa {$audit['booking_code']}",
+                subject: $appointment,
+                properties: [
+                    'booking_code' => $audit['booking_code'],
+                    'user_id' => $earnedPointTx->user_id,
+                    'points' => $earnedPointTx->points,
+                    'balance_after' => $earnedPointTx->balance_after,
                 ],
                 actor: $request->user(),
             );

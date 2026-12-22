@@ -10,6 +10,10 @@ use Illuminate\Validation\ValidationException;
 
 class OrderLifecycleService
 {
+    public function __construct(private readonly LoyaltyPointService $loyaltyPoints)
+    {
+    }
+
     private const NEXT_STATUS = [
         'pending' => 'confirmed',
         'confirmed' => 'shipping',
@@ -50,6 +54,10 @@ class OrderLifecycleService
 
             $lockedOrder->order_status = $targetStatus;
             $lockedOrder->save();
+
+            if ($targetStatus === 'completed') {
+                $this->loyaltyPoints->awardForOrder($lockedOrder);
+            }
 
             return $lockedOrder->fresh(['user', 'voucher', 'items.variant.product']);
         }, 3);

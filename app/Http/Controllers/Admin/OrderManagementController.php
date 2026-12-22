@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\PointTransaction;
 use App\Services\OrderLifecycleService;
 use App\Support\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
@@ -105,6 +106,29 @@ class OrderManagementController extends Controller
             ],
             actor: $request->user(),
         );
+
+        if ($oldOrderStatus !== 'completed' && $updatedOrder->order_status === 'completed') {
+            $pointTransaction = PointTransaction::query()
+                ->where('reference_type', PointTransaction::REF_ORDER)
+                ->where('reference_id', $updatedOrder->id)
+                ->where('type', PointTransaction::TYPE_EARN)
+                ->first();
+
+            if ($pointTransaction) {
+                ActivityLogger::log(
+                    action: 'loyalty.points_earned',
+                    description: "Cộng {$pointTransaction->points} điểm thành viên từ đơn hàng {$updatedOrder->order_code}",
+                    subject: $updatedOrder,
+                    properties: [
+                        'order_code' => $updatedOrder->order_code,
+                        'user_id' => $pointTransaction->user_id,
+                        'points' => $pointTransaction->points,
+                        'balance_after' => $pointTransaction->balance_after,
+                    ],
+                    actor: $request->user(),
+                );
+            }
+        }
 
         return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');
     }

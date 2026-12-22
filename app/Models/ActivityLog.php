@@ -88,6 +88,7 @@ class ActivityLog extends Model
             'spa_service.updated' => 'Cập nhật gói Spa',
             'spa_service.archived' => 'Ngừng hoạt động gói Spa',
             'spa_service.deleted' => 'Xóa gói Spa',
+            'loyalty.points_earned' => 'Cộng điểm thành viên',
             default => $this->action,
         };
     }
@@ -102,6 +103,7 @@ class ActivityLog extends Model
             'product' => 'bg-blue-50 text-blue-700 ring-blue-200/70',
             'category' => 'bg-indigo-50 text-indigo-700 ring-indigo-200/70',
             'spa_service' => 'bg-cyan-50 text-cyan-700 ring-cyan-200/70',
+            'loyalty' => 'bg-amber-50 text-amber-700 ring-amber-200/70',
             default => 'bg-stone-100 text-stone-700 ring-stone-200/70',
         };
     }
